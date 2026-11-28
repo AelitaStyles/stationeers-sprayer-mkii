@@ -25,8 +25,12 @@ internal static class MkIIPrefabFactory {
 	internal static readonly int PrefabHash = Animator.StringToHash(PrefabName);
 
 	internal static SprayGun MkIIPrefab { get; private set; }
+	private static readonly Dictionary<int, Sprite> PaintedThumbnails = new();
 
-	internal static void Reset() => MkIIPrefab = null;
+	internal static void Reset() {
+		MkIIPrefab = null;
+		PaintedThumbnails.Clear();
+	}
 
 	internal static SprayGun EnsureRegistered() {
 		if (MkIIPrefab != null) {
@@ -173,8 +177,30 @@ internal static class MkIIPrefabFactory {
 		}
 	}
 
-	private static Sprite RenderThumbnailSprite(SprayGun mk2) {
-		var tex = RenderThumbnailTexture(mk2);
+	internal static Sprite GetOrRenderPaintedThumbnail(ColorSwatch swatch, int colorIndex) {
+		if (GameManager.IsBatchMode || MkIIPrefab == null || swatch == null || !swatch.IsSet || colorIndex < 0) {
+			return null;
+		}
+
+		if (PaintedThumbnails.TryGetValue(colorIndex, out var cached) && cached != null) {
+			return cached;
+		}
+
+		try {
+			var sprite = RenderThumbnailSprite(MkIIPrefab, swatch);
+			if (sprite != null) {
+				PaintedThumbnails[colorIndex] = sprite;
+				return sprite;
+			}
+		} catch (Exception ex) {
+			SprayerMkIIPlugin.Log.LogWarning($"Painted thumbnail render failed for swatch '{swatch.Name}': {ex.Message}");
+		}
+
+		return null;
+	}
+
+	private static Sprite RenderThumbnailSprite(SprayGun mk2, ColorSwatch swatch = null) {
+		var tex = RenderThumbnailTexture(mk2, swatch);
 		if (tex == null) {
 			return null;
 		}
@@ -187,10 +213,14 @@ internal static class MkIIPrefabFactory {
 	/// Stationeers' built-in ThumbnailGenerator.Instance is null during normal gameplay, and
 	/// other scene lights/skybox reflections must be masked off layer 30 to preserve contrast.
 	/// </summary>
-	private static Texture2D RenderThumbnailTexture(SprayGun mk2) {
+	private static Texture2D RenderThumbnailTexture(SprayGun mk2, ColorSwatch swatch = null) {
 		const int size = 512;
 		const float padRatio = 0.02f;
 		const int previewLayer = 30;
+
+		var paintedMat = swatch != null && swatch.IsSet
+			? MkIIModelBuilder.GetPaintedMaterial(swatch)
+			: null;
 
 		// Stage visual meshes far off-world on an isolated layer so scene geometry and skybox stay out.
 		var stage = new GameObject("SprayerMkII_ThumbStage") { layer = previewLayer };
@@ -216,7 +246,18 @@ internal static class MkIIPrefabFactory {
 
 			copy.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
 			var copyMr = copy.AddComponent<MeshRenderer>();
-			copyMr.sharedMaterials = mr.sharedMaterials;
+			var mats = mr.sharedMaterials;
+			if (paintedMat != null && mats != null && mats.Length > 0) {
+				var overridden = (Material[])mats.Clone();
+				for (var i = 0; i < overridden.Length; i++) {
+					if (overridden[i] == MkIIModelBuilder.BaseMaterial) {
+						overridden[i] = paintedMat;
+					}
+				}
+				copyMr.sharedMaterials = overridden;
+			} else {
+				copyMr.sharedMaterials = mats;
+			}
 
 			if (!hasBounds) {
 				worldBounds = copyMr.bounds;
@@ -395,5 +436,38 @@ internal static class PrefabClearPatch {
 		MkIIModelBuilder.Reset();
 		PrefabPatches.Reset();
 		MultiplayerSync.ClearServerOverrides();
+	}
+}
+
+[HarmonyPatch(typeof(Thing), nameof(Thing.GetThumbnail), new Type[0])]
+internal static class MkIIGetThumbnailPatch {
+	[HarmonyPostfix]
+	private static void Postfix(Thing __instance, ref Sprite __result) {
+		if (__instance == null
+			|| __instance.PrefabHash != MkIIPrefabFactory.PrefabHash
+			|| __instance.CustomColor == null
+			|| !__instance.CustomColor.IsSet) {
+			return;
+		}
+
+		var colorIndex = GameManager.GetColorIndex(__instance.CustomColor);
+		if (colorIndex >= 0) {
+			__result = MkIIPrefabFactory.GetOrRenderPaintedThumbnail(__instance.CustomColor, colorIndex) ?? __result;
+		}
+	}
+}
+
+[HarmonyPatch(typeof(Thing), nameof(Thing.GetThumbnail), new[] { typeof(Thing), typeof(int) })]
+internal static class MkIIGetThumbnailStaticPatch {
+	[HarmonyPostfix]
+	private static void Postfix(Thing prefab, int colorIndex, ref Sprite __result) {
+		if (prefab == null || prefab.PrefabHash != MkIIPrefabFactory.PrefabHash || colorIndex < 0) {
+			return;
+		}
+
+		var swatch = GameManager.GetColorSwatch(colorIndex);
+		if (swatch != null && swatch.IsSet) {
+			__result = MkIIPrefabFactory.GetOrRenderPaintedThumbnail(swatch, colorIndex) ?? __result;
+		}
 	}
 }
