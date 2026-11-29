@@ -110,19 +110,16 @@ fi
 
 TARGET_DIR="$MODS_DIR/$ASSEMBLY_NAME"
 mkdir -p "$TARGET_DIR"
-cp "$DLL_PATH" "$TARGET_DIR/"
+# Atomic replace so redeploying while Stationeers is running does not corrupt Mono's mmap'd DLL inode
+cp "$DLL_PATH" "$TARGET_DIR/$ASSEMBLY_NAME.dll.tmp"
+mv -f "$TARGET_DIR/$ASSEMBLY_NAME.dll.tmp" "$TARGET_DIR/$ASSEMBLY_NAME.dll"
 
 if [[ -d "$SCRIPT_DIR/About" ]]; then
 	rm -rf "$TARGET_DIR/About"
 	cp -r "$SCRIPT_DIR/About" "$TARGET_DIR/About"
 fi
 
-if [[ -f "$SCRIPT_DIR/Assets/sprayermkii.assets" ]]; then
-	rm -rf "$TARGET_DIR/Assets"
-	mkdir -p "$TARGET_DIR/Assets"
-	cp "$SCRIPT_DIR/Assets/sprayermkii.assets" "$TARGET_DIR/Assets/"
-else
-	rm -rf "$TARGET_DIR/Assets"
-fi
+# Assets/sprayermkii.assets is embedded into SprayerMkII.dll; remove any stale loose Assets directory
+rm -rf "$TARGET_DIR/Assets"
 
 echo "Deployed $ASSEMBLY_NAME ($CONFIG) to: $TARGET_DIR"

@@ -78,6 +78,10 @@ Template/         MSBuild props and git-tag version generator
 
 The custom Spray Gun MkII 3D model (`Assets/sprayermkii.assets` and its Blender source files) is derived from Stationeers' vanilla Spray Gun mesh and is excluded from this repository via `.gitignore`. You do not need it to build or test the mod: without the bundle, Spray Gun MkII uses the vanilla Spray Gun mesh with twin paint can slots.
 
+## Contributing
+
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+
 ## Credits
 
 Started from [stationeers-example-mod](https://github.com/aproposmath/stationeers-example-mod) by aproposmath.
