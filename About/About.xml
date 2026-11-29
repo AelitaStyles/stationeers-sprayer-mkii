@@ -6,7 +6,7 @@
 	<ModID />
 	<Name>Sprayer MkII</Name>
 	<Author>Snowy</Author>
-	<Version>1.0.3</Version>
+	<Version>1.0.4</Version>
 	<Description>[h1]Sprayer MkII[/h1]
 
 		Makes painting pipes, cables, and chutes in Stationeers much faster and adds a two-can Spray Gun MkII.
@@ -27,6 +27,10 @@
 		[b]Notice:[/b] This is a BepInEx plugin mod and requires [url=https://github.com/StationeersLaunchPad/StationeersLaunchPad]StationeersLaunchPad[/url] (and BepInEx) to load. Subscribing on the Steam Workshop alone will not load this mod without StationeersLaunchPad installed.
 	</Description>
 	<ChangeLog>
+		[h3]Version 1.0.4:[/h3]
+		[list]
+		[*]Internal multiplayer networking improvements
+		[/list]
 		[h3]Version 1.0.3:[/h3]
 		[list]
 		[*]Added painted inventory thumbnails for Spray Gun MkII when sprayed with a custom colour

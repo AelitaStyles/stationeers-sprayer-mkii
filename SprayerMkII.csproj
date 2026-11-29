@@ -7,6 +7,12 @@
 		<!-- Krafs.Publicizer and MonoMod.Utils both define IgnoresAccessChecksToAttribute. -->
 		<NoWarn>$(NoWarn);CS0436</NoWarn>
 	</PropertyGroup>
+	<ItemGroup>
+		<Reference Include="LaunchPadBooster">
+			<HintPath>$(StationeersDllDir)/../../BepInEx/plugins/StationeersLaunchPad/LaunchPadBooster.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+	</ItemGroup>
 	<ItemGroup Condition="Exists('Assets/sprayermkii.assets')">
 		<EmbeddedResource Include="Assets/sprayermkii.assets" LogicalName="SprayerMkII.Assets.sprayermkii.assets" />
 	</ItemGroup>

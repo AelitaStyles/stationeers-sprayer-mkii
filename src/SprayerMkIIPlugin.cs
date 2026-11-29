@@ -7,6 +7,7 @@ using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
+using LaunchPadBooster;
 using StationeersMods.Interface;
 using UnityEngine;
 
@@ -30,6 +31,7 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 			.ToString("o", CultureInfo.InvariantCulture);
 
 	internal static ManualLogSource Log { get; private set; }
+	internal static Mod BoosterMod { get; private set; }
 	internal static ConfigEntry<float> PaintCanCapacityMultiplier { get; private set; }
 	internal static ConfigEntry<float> SprayGunEfficiency { get; private set; }
 	internal static ConfigEntry<KeyCode> SinglePaintModifierKey { get; private set; }
@@ -109,6 +111,9 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 
 			PaintCanCapacityMultiplier.SettingChanged += (_, _) => PrefabPatches.RefreshSprayCans();
 			SprayGunEfficiency.SettingChanged += (_, _) => PrefabPatches.RefreshSprayGuns();
+
+			BoosterMod = new Mod(PluginGuid, PluginVersion);
+			MultiplayerSync.Register(BoosterMod);
 
 			MkIIRegistration.Initialize();
 

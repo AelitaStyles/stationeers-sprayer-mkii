@@ -25,7 +25,7 @@ Spray and Network Mechanics (src/Patches/, src/Network/NetworkPaintHelper.cs)
 - LibConstruct.IPseudoNetworkMember`1 support uses cached reflection to avoid a hard dependency.
 
 Multiplayer Wire Format (src/Network/MultiplayerSync.cs)
-- WorldManager.SerializeOnJoin / DeserializeOnJoin append 2 floats: CanCapacityMultiplier (1..100), SprayGunEfficiency (1..32). Server overrides apply only when NetworkManager.IsClient is true and clear on WorldManager.ClearWorld.
+- LaunchPadBooster Mod registered in SprayerMkIIPlugin.Awake with Networking.Required = true, major.minor IVersionValidator, and IJoinPrefixSerializer writing 2 floats: CanCapacityMultiplier (1..100), SprayGunEfficiency (1..32). Server overrides apply only when NetworkManager.IsClient is true and clear on WorldManager.ClearWorld.
 - AttackWithMessage.Serialize / Deserialize append 1 byte flags (FlagHasSprayOptions 1<<0, FlagSingleSegment 1<<1); if FlagHasSprayOptions is set, also 1 byte len (1..16) + 1 ushort bitmask (bit i = secondary), scoped in AttackWithMessage.Process via ConditionalWeakTable and CurrentRemoteSprayOptions.
 - Changing either wire layout breaks client/server version compatibility.
 
