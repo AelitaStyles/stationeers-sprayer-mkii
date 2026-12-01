@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Aelita Styles
-// Licensed under the MIT License. See LICENSE in the project root for details.
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.Collections.Generic;
@@ -25,15 +25,22 @@ internal static class SprayPatches {
 	private const float MkIIDurationMultiplier = 0.25f;
 	private const float HissLoopStartRatio = 0.25f;
 	private const float HissLoopEndRatio = 0.78f;
-	internal const int MaxStripePatternLength = 16;
+	internal const int MaxStripePatternLength = SprayProtocolLogic.MaxStripePatternLength;
 
-	internal static readonly bool[] DefaultStripePattern = { false, false, true };
+	internal static readonly bool[] DefaultStripePattern = SprayProtocolLogic.DefaultStripePattern;
 	private static string _cachedPatternRaw;
 	private static bool[] _cachedPattern = DefaultStripePattern;
 
 	private static SprayGun _activeSprayGun;
 
+	internal static void Reset() {
+		_activeSprayGun = null;
+	}
+
 	internal static void TickSprayAudio() {
+		if (GameManager.IsBatchMode) {
+			return;
+		}
 		var inv = InventoryManager.Instance;
 		if (inv == null || inv.ActionCoroutine == null || _activeSprayGun == null) {
 			return;
@@ -144,7 +151,7 @@ internal static class SprayPatches {
 
 		var toPaint = new List<(Thing Segment, bool UseSecondary)>(networkSegments.Count);
 		foreach (var entry in networkSegments) {
-			var useSecondary = hasSecondary && pattern[entry.PatternIndex % pattern.Length];
+			var useSecondary = hasSecondary && SprayProtocolLogic.IsSecondaryAtStep(pattern, entry.PatternIndex);
 			var desiredMat = useSecondary ? secondaryCan.PaintMaterial : primaryMat;
 
 			if (NeedsRepaint(entry.Segment, desiredMat)) {
@@ -252,27 +259,8 @@ internal static class SprayPatches {
 			return _cachedPattern;
 		}
 
-		var parsed = new List<bool>(Mathf.Min(raw.Length, MaxStripePatternLength));
-		foreach (var ch in raw) {
-			if (parsed.Count >= MaxStripePatternLength) {
-				break;
-			}
-			switch (ch) {
-				case 'P':
-				case 'p':
-				case '1':
-					parsed.Add(false);
-					break;
-				case 'S':
-				case 's':
-				case '2':
-					parsed.Add(true);
-					break;
-			}
-		}
-
 		_cachedPatternRaw = raw;
-		_cachedPattern = parsed.Count > 0 ? parsed.ToArray() : DefaultStripePattern;
+		_cachedPattern = SprayProtocolLogic.ParseStripePattern(raw);
 		return _cachedPattern;
 	}
 

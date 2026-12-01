@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Aelita Styles
-// Licensed under the MIT License. See LICENSE in the project root for details.
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.Runtime.CompilerServices;
@@ -10,6 +10,7 @@ using Assets.Scripts.Objects.Items;
 using HarmonyLib;
 using LaunchPadBooster;
 using LaunchPadBooster.Networking;
+using Stationeers.ModKit.Networking;
 using UnityEngine;
 
 namespace SprayerMkII;
@@ -20,42 +21,10 @@ namespace SprayerMkII;
 /// and attaches per-attack spray options (single-segment modifier + stripe pattern) to AttackWithMessage.
 /// </summary>
 internal static class MultiplayerSync {
-	private const byte FlagHasSprayOptions = 1 << 0;
-	private const byte FlagSingleSegment = 1 << 1;
-
 	internal static void Register(Mod mod) {
 		mod.Networking.Required = true;
-		mod.Networking.VersionValidator = new MajorMinorVersionValidator();
+		mod.Networking.VersionValidator = new MajorMinorVersionValidator(SprayerMkIIPlugin.PluginVersion);
 		mod.Networking.JoinPrefixSerializer = new JoinConfigSerializer();
-	}
-
-	private sealed class MajorMinorVersionValidator : IVersionValidator {
-		public bool ValidateVersion(string remoteVersion) {
-			if (TryParseMajorMinor(SprayerMkIIPlugin.PluginVersion, out var localMajor, out var localMinor)
-				&& TryParseMajorMinor(remoteVersion, out var remoteMajor, out var remoteMinor)) {
-				return localMajor == remoteMajor && localMinor == remoteMinor;
-			}
-
-			return string.Equals(SprayerMkIIPlugin.PluginVersion, remoteVersion, StringComparison.Ordinal);
-		}
-	}
-
-	private static bool TryParseMajorMinor(string versionString, out int major, out int minor) {
-		major = 0;
-		minor = 0;
-		if (string.IsNullOrWhiteSpace(versionString)) {
-			return false;
-		}
-
-		var cut = versionString.IndexOfAny(new[] { '-', '+' });
-		var core = cut >= 0 ? versionString.Substring(0, cut) : versionString;
-		if (!Version.TryParse(core, out var parsed)) {
-			return false;
-		}
-
-		major = parsed.Major;
-		minor = parsed.Minor;
-		return true;
 	}
 
 	private sealed class JoinConfigSerializer : IJoinPrefixSerializer {
@@ -105,8 +74,8 @@ internal static class MultiplayerSync {
 	}
 
 	internal static void ApplyServerOverrides(float canCapacityMultiplier, float sprayGunEfficiency) {
-		_serverCanCapacityMultiplier = SanitizeFloat(canCapacityMultiplier, 1f, 100f, 5f);
-		_serverSprayGunEfficiency = SanitizeFloat(sprayGunEfficiency, 1f, 32f, 6f);
+		_serverCanCapacityMultiplier = SprayerMkIIPlugin.SanitizeFloat(canCapacityMultiplier, 1f, 100f, 5f);
+		_serverSprayGunEfficiency = SprayerMkIIPlugin.SanitizeFloat(sprayGunEfficiency, 1f, 32f, 6f);
 		PrefabPatches.RefreshSprayCans();
 		PrefabPatches.RefreshSprayGuns();
 	}
@@ -152,55 +121,31 @@ internal static class MultiplayerSync {
 			return;
 		}
 
-		byte flags = FlagHasSprayOptions;
-		if (SprayInputHelper.IsSinglePaintModifierHeld()) {
-			flags |= FlagSingleSegment;
-		}
-
-		var pattern = SprayPatches.GetStripePattern();
-		var len = Mathf.Clamp(pattern.Length, 1, SprayPatches.MaxStripePatternLength);
-		ushort bits = 0;
-		for (var i = 0; i < len; i++) {
-			if (pattern[i]) {
-				bits |= (ushort)(1 << i);
-			}
-		}
+		SprayProtocolLogic.PackSprayOptions(
+			SprayInputHelper.IsSinglePaintModifierHeld(),
+			SprayPatches.GetStripePattern(),
+			out var flags,
+			out var len,
+			out var bits
+		);
 
 		writer.WriteByte(flags);
-		writer.WriteByte((byte)len);
+		writer.WriteByte(len);
 		writer.WriteUInt16(bits);
 	}
 
 	internal static void ReadSprayAttackOptions(AttackWithMessage message, RocketBinaryReader reader) {
 		var flags = reader.ReadByte();
-		if ((flags & FlagHasSprayOptions) == 0) {
+		if (!SprayProtocolLogic.HasSprayOptions(flags)) {
 			return;
 		}
 
-		var singleSegment = (flags & FlagSingleSegment) != 0;
 		var rawLen = reader.ReadByte();
 		var bits = reader.ReadUInt16();
 
-		var len = Mathf.Clamp(rawLen, 0, SprayPatches.MaxStripePatternLength);
-		bool[] pattern;
-		if (len > 0) {
-			pattern = new bool[len];
-			for (var i = 0; i < len; i++) {
-				pattern[i] = (bits & (1 << i)) != 0;
-			}
-		} else {
-			pattern = SprayPatches.DefaultStripePattern;
+		if (SprayProtocolLogic.TryUnpackSprayOptions(flags, rawLen, bits, out var singleSegment, out var pattern)) {
+			AttachOptions(message, new SprayAttackOptions(singleSegment, pattern));
 		}
-
-		AttachOptions(message, new SprayAttackOptions(singleSegment, pattern));
-	}
-
-	private static float SanitizeFloat(float value, float min, float max, float fallback) {
-		if (float.IsNaN(value) || float.IsInfinity(value)) {
-			return fallback;
-		}
-
-		return Mathf.Clamp(value, min, max);
 	}
 }
 
@@ -208,7 +153,9 @@ internal static class MultiplayerSync {
 internal static class WorldManagerClearWorldPatch {
 	[HarmonyPostfix]
 	private static void Postfix() {
-		MultiplayerSync.ClearServerOverrides();
+		SprayerMkIIPlugin.Lifecycle.RunClearWorld(ex =>
+			SprayerMkIIPlugin.Log?.LogError($"[{SprayerMkIIPlugin.PluginName}] ClearWorld callback failed: {ex}")
+		);
 	}
 }
 

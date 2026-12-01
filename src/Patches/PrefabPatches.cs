@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Aelita Styles
-// Licensed under the MIT License. See LICENSE in the project root for details.
+// SPDX-License-Identifier: MIT
 
 using System.Collections.Generic;
 using Assets.Scripts.Objects;
@@ -57,6 +57,8 @@ internal static class PrefabPatches {
 		if (!BaseCanCapacities.TryGetValue(can.PrefabHash, out var baseMax)) {
 			baseMax = can.MaxQuantity;
 			BaseCanCapacities[can.PrefabHash] = baseMax;
+		}
+		if (!CanPrefabs.Contains(can)) {
 			CanPrefabs.Add(can);
 		}
 

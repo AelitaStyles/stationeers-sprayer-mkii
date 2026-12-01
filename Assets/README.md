@@ -1,8 +1,6 @@
 # Assets
 
-The custom Spray Gun MkII 3D model (`sprayermkii.assets` and its Blender source files in `Assets/Source/`) is based on Stationeers' vanilla Spray Gun mesh, so those files are excluded from source control via `.gitignore`.
+`sprayermkii.assets` and its Blender sources in `Assets/Source/` are derived from Stationeers' vanilla Spray Gun mesh and gitignored.
 
-You do not need them to build or test the mod:
-
-- If `Assets/sprayermkii.assets` is present when you build, it is embedded directly into the DLL.
-- If it is absent, the project still builds cleanly and the Spray Gun MkII falls back to the vanilla Spray Gun model with twin paint can slots.
+- If `Assets/sprayermkii.assets` is present at build time, it is embedded into the DLL.
+- If absent, the build still succeeds and Spray Gun MkII falls back to the vanilla mesh with twin paint can slots.

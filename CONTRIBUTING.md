@@ -1,23 +1,18 @@
 # Contributing
 
 ## Workflow
+- **Bug fixes & small changes**: open a PR directly.
+- **New features or breaking changes**: open an issue first.
 
-- **Bug fixes and small improvements:** open a pull request directly.
-- **New features or breaking changes:** open an issue first to discuss the change before writing code.
-
-## Building and Testing
-
-- Match the existing code style (tabs, file-scoped namespaces, MIT licence header on new C# files).
-- Verify `dotnet build -c Release` succeeds with 0 warnings and 0 errors.
-- There is no automated test suite; deploy with `./deploy.sh` and test changes in-game.
+## Building & Testing
+- Follow [README.md](README.md#building).
+- Match existing code style (tabs, file-scoped namespaces, MIT header); Release builds must pass with 0 warnings and 0 errors (`dotnet build -c Release`).
+- Deploy with `./deploy.sh` and test in-game.
 
 ## AI Policy
+Applies to maintainers and contributors alike:
+- **Code**: AI coding tools are allowed for drafting, refactoring, and debugging, but design, review, and in-game testing must be human-led. If you submit AI-assisted code, you must understand every line, test it in-game, and answer review questions; PRs that fail this will be closed.
+- **Art, models & audio**: No AI-generated assets. All visual and audio assets must be human-made or properly licensed.
 
-- **Code:** strictly "you break it, you own it". If you use AI tools, you are still responsible for understanding every line and answering questions in review; PRs without genuine understanding or testing will be closed.
-- **Visual assets:** AI-generated artwork and visual assets are not accepted.
-
-## Conduct and Licence
-
-Be respectful and constructive in issues, pull requests, and reviews.
-
+## Licence
 Contributions are licensed under the [MIT License](LICENSE).

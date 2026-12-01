@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Aelita Styles
-// Licensed under the MIT License. See LICENSE in the project root for details.
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.Collections.Generic;
@@ -9,6 +9,7 @@ using Assets.Scripts;
 using Assets.Scripts.Objects;
 using Assets.Scripts.Objects.Items;
 using HarmonyLib;
+using Stationeers.PrefabKit;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -32,18 +33,23 @@ internal static class MkIIModelBuilder {
 	private static readonly Color32 PaintableOrangeRgb = new(255, 102, 43, 255);
 	private static readonly Dictionary<int, Material> PaintedMaterials = new();
 	private static AssetBundle _cachedBundle;
-	private static Color32[] _baseAtlasPixels;
-	private static int _baseAtlasWidth;
-	private static int _baseAtlasHeight;
 
 	internal static Material BaseMaterial { get; private set; }
 
+	/// <summary>
+	/// Destroys cached painted materials and recoloured atlas textures on <see cref="Prefab.Clear"/>.
+	/// </summary>
 	internal static void Reset() {
-		BaseMaterial = null;
+		var baseTex = BaseMaterial != null ? BaseMaterial.mainTexture : null;
+		foreach (var mat in PaintedMaterials.Values) {
+			if (mat == null) continue;
+			if (mat.mainTexture != null && mat.mainTexture != baseTex) {
+				Object.Destroy(mat.mainTexture);
+			}
+			Object.Destroy(mat);
+		}
 		PaintedMaterials.Clear();
-		_baseAtlasPixels = null;
-		_baseAtlasWidth = 0;
-		_baseAtlasHeight = 0;
+		BaseMaterial = null;
 	}
 
 	internal static void ApplyModelAndSlots(SprayGun mk2, SprayGun vanillaGun) {
@@ -94,7 +100,7 @@ internal static class MkIIModelBuilder {
 
 		var modelRoot = Object.Instantiate(prefabAsset, mk2.transform, false);
 		modelRoot.name = "MkII_BundleModel";
-		SetLayerRecursively(modelRoot, mk2.gameObject.layer);
+		PrefabRegistryHelper.SetLayerRecursively(modelRoot, mk2.gameObject.layer);
 
 		var bundleLever = FindChildByNames(modelRoot.transform, "SprayPaintGunLever");
 		var bundleHasLeverMesh = bundleLever != null && bundleLever.GetComponentInChildren<MeshFilter>(true) != null;
@@ -107,7 +113,7 @@ internal static class MkIIModelBuilder {
 				continue;
 			}
 
-			var b = TransformBounds(mf.transform, mk2.transform, mf.sharedMesh.bounds);
+			var b = PrefabRegistryHelper.TransformBounds(mf.transform, mk2.transform, mf.sharedMesh.bounds);
 			if (!hasBounds) {
 				combinedBounds = b;
 				hasBounds = true;
@@ -116,17 +122,19 @@ internal static class MkIIModelBuilder {
 			}
 		}
 
-		var instancedShader = ResolveStationeersShader(vanillaGun);
+		var instancedShader = PrefabMaterialHelper.ResolveStationeersShader(vanillaGun);
+		PrefabMaterialHelper.RebindBundleShaders(modelRoot, instancedShader);
+
 		Material bundleMaterial = null;
 		foreach (var mr in modelRoot.GetComponentsInChildren<MeshRenderer>(true)) {
 			foreach (var mat in mr.sharedMaterials) {
-				if (mat == null) {
-					continue;
+				if (mat != null) {
+					bundleMaterial = mat;
+					break;
 				}
-				bundleMaterial ??= mat;
-				if (instancedShader != null && mat.shader != null && mat.shader.name == "Standard") {
-					mat.shader = instancedShader;
-				}
+			}
+			if (bundleMaterial != null) {
+				break;
 			}
 		}
 
@@ -411,37 +419,6 @@ internal static class MkIIModelBuilder {
 		return null;
 	}
 
-	private static void SetLayerRecursively(GameObject go, int layer) {
-		go.layer = layer;
-		foreach (Transform child in go.transform) {
-			SetLayerRecursively(child.gameObject, layer);
-		}
-	}
-
-	private static Bounds TransformBounds(Transform meshTransform, Transform rootTransform, Bounds localBounds) {
-		var matrix = rootTransform.worldToLocalMatrix * meshTransform.localToWorldMatrix;
-		var c = localBounds.center;
-		var e = localBounds.extents;
-		var result = new Bounds(matrix.MultiplyPoint3x4(c), Vector3.zero);
-
-		for (var sx = -1; sx <= 1; sx += 2) {
-			for (var sy = -1; sy <= 1; sy += 2) {
-				for (var sz = -1; sz <= 1; sz += 2) {
-					result.Encapsulate(matrix.MultiplyPoint3x4(c + new Vector3(e.x * sx, e.y * sy, e.z * sz)));
-				}
-			}
-		}
-
-		return result;
-	}
-
-	private static Shader ResolveStationeersShader(SprayGun vanillaGun) {
-		var templateMat = Prefab.Find<SprayCan>("ItemSprayCanWhite")?.PaintMaterial
-			?? vanillaGun.PaintableMaterial
-			?? vanillaGun.GetComponentInChildren<MeshRenderer>(true)?.sharedMaterial;
-		return templateMat != null ? templateMat.shader : null;
-	}
-
 	internal static Material GetPaintedMaterial(ColorSwatch swatch) {
 		if (GameManager.IsBatchMode || BaseMaterial == null) {
 			return swatch?.Normal;
@@ -455,7 +432,8 @@ internal static class MkIIModelBuilder {
 			return cached;
 		}
 
-		if (!EnsureBaseAtlasPixels()) {
+		var srcTex = BaseMaterial.mainTexture;
+		if (srcTex == null) {
 			return BaseMaterial;
 		}
 
@@ -464,25 +442,17 @@ internal static class MkIIModelBuilder {
 			: (swatch.Normal != null ? (Color32)swatch.Normal.color : new Color32(255, 255, 255, 255));
 		targetColor.a = 255;
 
-		var pixels = new Color32[_baseAtlasPixels.Length];
-		for (var i = 0; i < _baseAtlasPixels.Length; i++) {
-			var p = _baseAtlasPixels[i];
-			if (Mathf.Abs(p.r - PaintableOrangeRgb.r) <= 40
-				&& Mathf.Abs(p.g - PaintableOrangeRgb.g) <= 40
-				&& Mathf.Abs(p.b - PaintableOrangeRgb.b) <= 40) {
-				pixels[i] = targetColor;
-			} else {
-				pixels[i] = p;
-			}
+		var recolouredTex = PrefabMaterialHelper.RemapColorBand(
+			srcTex,
+			PaintableOrangeRgb,
+			channelTolerance: 40,
+			targetColor,
+			mipChain: true
+		);
+		if (recolouredTex == null) {
+			return BaseMaterial;
 		}
-
-		var recolouredTex = new Texture2D(_baseAtlasWidth, _baseAtlasHeight, TextureFormat.RGBA32, true) {
-			name = $"SprayerMkII_Colours_{swatch.Name}",
-			filterMode = BaseMaterial.mainTexture != null ? BaseMaterial.mainTexture.filterMode : FilterMode.Bilinear,
-			wrapMode = BaseMaterial.mainTexture != null ? BaseMaterial.mainTexture.wrapMode : TextureWrapMode.Clamp
-		};
-		recolouredTex.SetPixels32(pixels);
-		recolouredTex.Apply(true, true);
+		recolouredTex.name = $"SprayerMkII_Colours_{swatch.Name}";
 
 		var paintedMat = new Material(BaseMaterial) {
 			name = $"SprayerMkII_{swatch.Name}",
@@ -565,44 +535,6 @@ internal static class MkIIModelBuilder {
 			}
 		}
 		return false;
-	}
-
-	private static bool EnsureBaseAtlasPixels() {
-		if (_baseAtlasPixels != null) {
-			return true;
-		}
-
-		var srcTex = BaseMaterial?.mainTexture;
-		if (srcTex == null) {
-			return false;
-		}
-
-		if (srcTex is Texture2D tex2D && tex2D.isReadable) {
-			_baseAtlasWidth = tex2D.width;
-			_baseAtlasHeight = tex2D.height;
-			_baseAtlasPixels = tex2D.GetPixels32();
-			return true;
-		}
-
-		var w = srcTex.width;
-		var h = srcTex.height;
-		var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-		var prevRt = RenderTexture.active;
-		try {
-			Graphics.Blit(srcTex, rt);
-			RenderTexture.active = rt;
-			var readable = new Texture2D(w, h, TextureFormat.RGBA32, false);
-			readable.ReadPixels(new Rect(0f, 0f, w, h), 0, 0);
-			readable.Apply(false);
-			_baseAtlasWidth = w;
-			_baseAtlasHeight = h;
-			_baseAtlasPixels = readable.GetPixels32();
-			Object.DestroyImmediate(readable);
-			return true;
-		} finally {
-			RenderTexture.active = prevRt;
-			RenderTexture.ReleaseTemporary(rt);
-		}
 	}
 }
 

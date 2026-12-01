@@ -11,10 +11,10 @@ Prefab, Model, and Registration (src/MkII/)
 - Keep mk2.PaintableMaterial = vanillaGun.PaintableMaterial for swatch resolution; body recolouring runs in postfixes on all 3 Thing.SetCustomColor overloads (bool, (int, bool), ColorSwatch), replacing pixels within +-40/channel of PaintableOrangeRgb (255, 102, 43).
 - Swap "Standard" shader on bundle materials to vanilla shader (ResolveStationeersShader); reparent bundle SprayPaintGunLever under vanilla SprayPaintGunLever so the cloned Animator drives it.
 - Secondary Slot2 Interactable: ParentInteractableIndex must be -1 (default 0 parents it under Interactables[0]), and CacheBounds() must be called.
-- Register prefab in WorldManager.Instance.SourcePrefabs, Prefab.RegisterExisting, DynamicThing.DynamicThingPrefabs (sorted), and InputPrefabs.PrefabReferences. Recipe uses ToolManufactory.RecipeComparable and must call GenerateRecipieList() (game typo).
-- Prefab.Clear postfix must reset all static caches: MkIIPrefabFactory.Reset, MkIIModelBuilder.Reset, PrefabPatches.Reset, MultiplayerSync.ClearServerOverrides.
+- Register prefab via Stationeers.PrefabKit (PrefabRegistryHelper.RegisterCraftableDynamicThing) in WorldManager.Instance.SourcePrefabs, Prefab.RegisterExisting, DynamicThing.DynamicThingPrefabs (sorted), and InputPrefabs.PrefabReferences. Recipe uses ToolManufactory.RecipeComparable and must call GenerateRecipieList() (game typo).
+- Prefab.Clear postfix must reset all static caches: PrefabThumbnailRenderer.Reset, MkIIPrefabFactory.Reset, MkIIModelBuilder.Reset, PrefabPatches.Reset, MultiplayerSync.ClearServerOverrides.
 - Guard thumbnail rendering, painted material generation, and local input/audio with GameManager.IsBatchMode (headless servers).
-- ThumbnailGenerator.Instance is null during gameplay; off-screen render on previewLayer 30 at (-5000, -5000, -5000) must mask layer 30 off all other scene Lights and restore Lights, RenderSettings (ambientMode, ambientLight, reflectionIntensity), and RenderTexture.active in finally. Painted icons hook both Thing.GetThumbnail() and Thing.GetThumbnail(Thing, int).
+- Base and painted thumbnails render via Stationeers.PrefabKit.PrefabThumbnailRenderer.RenderSprite (using materialOverride for painted swatches). Painted icons hook both Thing.GetThumbnail() and Thing.GetThumbnail(Thing, int).
 
 Spray and Network Mechanics (src/Patches/, src/Network/NetworkPaintHelper.cs)
 - Vanilla SprayGun.GetUseAmount() and OnUseItem() both divide by Efficiency; SprayGunOnUseItemPatch replaces OnUseItem to avoid double division.

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Aelita Styles
-// Licensed under the MIT License. See LICENSE in the project root for details.
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.Collections;
@@ -352,94 +352,28 @@ internal static class NetworkPaintHelper {
 		Func<T, bool> shouldPaint,
 		List<SegmentEntry> result
 	) where T : SmallGrid {
-		var paintOrder = new List<T>();
-		var adjacency = new Dictionary<T, List<T>>();
-		var queue = new Queue<T>();
-		queue.Enqueue(seed);
-
-		while (queue.Count > 0) {
-			var current = queue.Dequeue();
-			paintOrder.Add(current);
-
-			var neighbors = getNeighbors(current);
-			adjacency[current] = neighbors;
-
-			foreach (var neighbor in neighbors) {
-				if (visited.Add(neighbor)) {
-					queue.Enqueue(neighbor);
-				}
-			}
-		}
-
-		var root = PickPatternRoot(paintOrder, adjacency, shouldPaint);
-		var patternIndex = new Dictionary<T, int>(paintOrder.Count) { [root] = 0 };
-		var distQueue = new Queue<(T Node, int Index)>();
-		distQueue.Enqueue((root, 0));
-
-		while (distQueue.Count > 0) {
-			var (current, index) = distQueue.Dequeue();
-			var nextIndex = shouldPaint == null || shouldPaint(current) ? index + 1 : index;
-
-			if (!adjacency.TryGetValue(current, out var neighbors)) {
-				continue;
-			}
-
-			foreach (var neighbor in neighbors) {
-				if (!patternIndex.ContainsKey(neighbor)) {
-					patternIndex[neighbor] = nextIndex;
-					distQueue.Enqueue((neighbor, nextIndex));
-				}
-			}
-		}
-
-		foreach (var node in paintOrder) {
-			if (shouldPaint == null || shouldPaint(node)) {
-				result.Add(new SegmentEntry(node, patternIndex.TryGetValue(node, out var idx) ? idx : 0));
-			}
-		}
-	}
-
-	// Prefer a degree-1 endpoint (lowest world position) so linear runs start at an end;
-	// fall back to the lowest-position node for closed loops.
-	private static T PickPatternRoot<T>(
-		List<T> component,
-		Dictionary<T, List<T>> adjacency,
-		Func<T, bool> shouldPaint
-	) where T : SmallGrid {
-		T bestEndpoint = null;
-		T bestAny = null;
-
-		foreach (var node in component) {
-			if (shouldPaint != null && !shouldPaint(node)) {
-				continue;
-			}
-
-			if (bestAny == null || ComparePosition(node, bestAny) < 0) {
-				bestAny = node;
-			}
-
-			var degree = adjacency.TryGetValue(node, out var neighbors) ? neighbors.Count : 0;
-			if (degree <= 1 && (bestEndpoint == null || ComparePosition(node, bestEndpoint) < 0)) {
-				bestEndpoint = node;
-			}
-		}
-
-		return bestEndpoint ?? bestAny ?? component[0];
+		NetworkOrderingLogic.ProcessComponent(
+			seed,
+			visited,
+			getNeighbors,
+			shouldPaint,
+			ComparePosition,
+			(node, index) => result.Add(new SegmentEntry(node, index))
+		);
 	}
 
 	private static int ComparePosition(Thing a, Thing b) {
 		var pa = a.Position;
 		var pb = b.Position;
-
-		var cmp = Mathf.RoundToInt(pa.x * 100f).CompareTo(Mathf.RoundToInt(pb.x * 100f));
-		if (cmp != 0) return cmp;
-
-		cmp = Mathf.RoundToInt(pa.y * 100f).CompareTo(Mathf.RoundToInt(pb.y * 100f));
-		if (cmp != 0) return cmp;
-
-		cmp = Mathf.RoundToInt(pa.z * 100f).CompareTo(Mathf.RoundToInt(pb.z * 100f));
-		if (cmp != 0) return cmp;
-
-		return a.ReferenceId.CompareTo(b.ReferenceId);
+		return NetworkOrderingLogic.ComparePosition(
+			pa.x,
+			pa.y,
+			pa.z,
+			a.ReferenceId,
+			pb.x,
+			pb.y,
+			pb.z,
+			b.ReferenceId
+		);
 	}
 }

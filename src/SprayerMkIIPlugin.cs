@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Aelita Styles
-// Licensed under the MIT License. See LICENSE in the project root for details.
+// SPDX-License-Identifier: MIT
 
 using System;
 using System.Globalization;
@@ -8,6 +8,8 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
 using LaunchPadBooster;
+using Stationeers.ModKit;
+using Stationeers.PrefabKit;
 using StationeersMods.Interface;
 using UnityEngine;
 
@@ -26,12 +28,13 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 	public const string PluginVersion = ThisAssembly.ModInfo.Version;
 	public const string PluginVersionGit = ThisAssembly.ModInfo.VersionGit;
 	public static readonly string PluginBuildTime =
-		DateTime.Parse(ThisAssembly.ModInfo.BuiltTime, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
+		ThingLifetime.ParseBuildTime(ThisAssembly.ModInfo.BuiltTime)
 			.ToLocalTime()
 			.ToString("o", CultureInfo.InvariantCulture);
 
 	internal static ManualLogSource Log { get; private set; }
 	internal static Mod BoosterMod { get; private set; }
+	internal static ModLifecycle Lifecycle { get; } = new();
 	internal static ConfigEntry<float> PaintCanCapacityMultiplier { get; private set; }
 	internal static ConfigEntry<float> SprayGunEfficiency { get; private set; }
 	internal static ConfigEntry<KeyCode> SinglePaintModifierKey { get; private set; }
@@ -50,12 +53,8 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 		return Enum.IsDefined(typeof(KeyCode), key) ? key : KeyCode.LeftShift;
 	}
 
-	private static float SanitizeFloat(float value, float min, float max, float fallback) {
-		if (float.IsNaN(value) || float.IsInfinity(value)) {
-			return fallback;
-		}
-		return Mathf.Clamp(value, min, max);
-	}
+	internal static float SanitizeFloat(float value, float min, float max, float fallback) =>
+		ThingLifetime.SanitizeFloat(value, fallback, min, max);
 
 	private void Awake() {
 		Log = Logger;
@@ -66,7 +65,7 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 				"CapacityMultiplier",
 				5f,
 				new ConfigDescription(
-					"Multiplier for spray paint can capacity. At 5x, a standard can holds 100 sprays by hand.",
+					"Paint can capacity multiplier (5x = 100 sprays by hand).",
 					new AcceptableValueRange<float>(1f, 100f)
 				)
 			);
@@ -76,7 +75,7 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 				"Efficiency",
 				6f,
 				new ConfigDescription(
-					"How many times further a paint can goes in a Spray Gun compared to using it by hand. At 6x (with 5x cans), one can gives 600 sprays.",
+					"Spray Gun efficiency multiplier over hand spraying (6x with 5x cans = 600 sprays).",
 					new AcceptableValueRange<float>(1f, 32f)
 				)
 			);
@@ -86,7 +85,7 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 				"SinglePaintModifierKey",
 				KeyCode.LeftShift,
 				new ConfigDescription(
-					"Hold this key while using a Spray Gun to paint a single segment instead of the whole network."
+					"Hold while spraying to paint a single segment instead of the whole network."
 				)
 			);
 
@@ -95,7 +94,7 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 				"StripePattern",
 				"PPS",
 				new ConfigDescription(
-					"Repeating stripe pattern when Spray Gun MkII has two paint cans loaded. Use P (or 1) for Primary and S (or 2) for Secondary, such as PS, PPS, or PPPS (up to 16 steps)."
+					"Dual-can stripe pattern for Spray Gun MkII. P/1 = Primary, S/2 = Secondary (e.g. PS, PPS; max 16 steps)."
 				)
 			);
 
@@ -115,6 +114,17 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 			BoosterMod = new Mod(PluginGuid, PluginVersion);
 			MultiplayerSync.Register(BoosterMod);
 
+			Lifecycle.Clear();
+			Lifecycle.OnClearWorld(MultiplayerSync.ClearServerOverrides);
+			Lifecycle.OnClearWorld(SprayPatches.Reset);
+			Lifecycle.OnClearPrefabs(PrefabThumbnailRenderer.Reset);
+			Lifecycle.OnClearPrefabs(MkIIPrefabFactory.Reset);
+			Lifecycle.OnClearPrefabs(MkIIModelBuilder.Reset);
+			Lifecycle.OnClearPrefabs(PrefabPatches.Reset);
+			Lifecycle.OnClearPrefabs(MultiplayerSync.ClearServerOverrides);
+			Lifecycle.OnShutdown(SprayPatches.Reset);
+			Lifecycle.OnShutdown(MkIIRegistration.Dispose);
+
 			MkIIRegistration.Initialize();
 
 			Logger.LogInfo($"[{PluginName}] Loaded {PluginVersionGit} (built {PluginBuildTime})");
@@ -131,6 +141,9 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 	}
 
 	private void OnDestroy() {
+		Lifecycle.RunShutdown(ex => Log?.LogError($"[{PluginName}] Shutdown callback failed: {ex}"));
+		Lifecycle.Clear();
+		_harmony?.UnpatchSelf();
 		_harmony = null;
 	}
 }

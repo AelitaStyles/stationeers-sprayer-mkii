@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Aelita Styles
-// Licensed under the MIT License. See LICENSE in the project root for details.
+// SPDX-License-Identifier: MIT
 
 using System;
 using Assets.Scripts;
@@ -7,6 +7,7 @@ using Assets.Scripts.Objects;
 using Assets.Scripts.Objects.Electrical;
 using HarmonyLib;
 using Reagents;
+using Stationeers.PrefabKit;
 using UnityEngine;
 
 namespace SprayerMkII;
@@ -20,35 +21,19 @@ internal static class MkIIRegistration {
 		"Holds a primary and secondary {SLOT:SprayCan} side by side to paint whole networks in stripes.";
 
 	internal static void Initialize() {
+		Localization.OnLanguageChanged -= RegisterLocalization;
 		Localization.OnLanguageChanged += RegisterLocalization;
 		RegisterLocalization();
 	}
 
+	internal static void Dispose() {
+		Localization.OnLanguageChanged -= RegisterLocalization;
+	}
+
 	internal static void RegisterLocalization() {
-		var entry = new Localization.LocalizationThingDat {
-			PrefabName = DisplayName,
-			Description = Description
-		};
-
-		if (Localization.ThingLocalized != null) {
-			Localization.ThingLocalized[MkIIPrefabFactory.PrefabHash] = entry;
-		}
-
-		if (Localization.FallbackThingsLocalized != null) {
-			Localization.FallbackThingsLocalized[MkIIPrefabFactory.PrefabHash] = entry;
-		}
-
-		var primarySlotHash = Animator.StringToHash(PrefabPatches.PrimarySlotKey);
-		var secondarySlotHash = Animator.StringToHash(PrefabPatches.SecondarySlotKey);
-		if (Localization.SlotsName != null) {
-			Localization.SlotsName[primarySlotHash] = PrefabPatches.PrimarySlotDisplayName;
-			Localization.SlotsName[secondarySlotHash] = PrefabPatches.SecondarySlotDisplayName;
-		}
-
-		if (Localization.FallbackSlotsName != null) {
-			Localization.FallbackSlotsName[primarySlotHash] = PrefabPatches.PrimarySlotDisplayName;
-			Localization.FallbackSlotsName[secondarySlotHash] = PrefabPatches.SecondarySlotDisplayName;
-		}
+		PrefabLocalization.RegisterThing(MkIIPrefabFactory.PrefabHash, DisplayName, Description);
+		PrefabLocalization.RegisterSlot(PrefabPatches.PrimarySlotKey, PrefabPatches.PrimarySlotDisplayName);
+		PrefabLocalization.RegisterSlot(PrefabPatches.SecondarySlotKey, PrefabPatches.SecondarySlotDisplayName);
 	}
 
 	internal static void RegisterRecipe() {
@@ -58,33 +43,23 @@ internal static class MkIIRegistration {
 			return;
 		}
 
-		if (recipes.AllRecipes != null) {
-			foreach (var existing in recipes.AllRecipes) {
-				if (existing.Key?.PrefabName == MkIIPrefabFactory.PrefabName) {
-					return;
-				}
-			}
-		}
-
-		var recipeData = new WorldManager.RecipeData {
-			PrefabName = MkIIPrefabFactory.PrefabName,
-			RecipeTier = MachineTier.TierTwo,
-			Recipe = new Recipe {
-				Steel = 10f,
-				Silicon = 10f,
-				Electrum = 5f,
-				Time = 10f,
-				Energy = 2000f
-			}
+		var recipe = new Recipe {
+			Steel = 10f,
+			Silicon = 10f,
+			Electrum = 5f,
+			Time = 10f,
+			Energy = 2000f
 		};
 
-		if (!recipes.AddRecipe(recipeData, null)) {
-			SprayerMkIIPlugin.Log.LogWarning($"Failed to add Tier 2 Tool Manufactory recipe for {MkIIPrefabFactory.PrefabName}.");
-			return;
+		if (PrefabRecipeHelper.TryInjectRecipe(
+			recipes,
+			MkIIPrefabFactory.PrefabName,
+			recipe,
+			MachineTier.TierTwo,
+			refreshList: true
+		)) {
+			SprayerMkIIPlugin.Log.LogInfo($"Registered Tier 2 Tool Manufactory recipe for {MkIIPrefabFactory.PrefabName}.");
 		}
-
-		recipes.GenerateRecipieList();
-		SprayerMkIIPlugin.Log.LogInfo($"Registered Tier 2 Tool Manufactory recipe for {MkIIPrefabFactory.PrefabName}.");
 	}
 }
 
