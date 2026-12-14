@@ -14,6 +14,7 @@
 		<PathMap>$(MSBuildProjectDirectory)=.</PathMap>
 		<ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
 		<EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+		<DefaultItemExcludes>$(DefaultItemExcludes);Assets/Raw/**;tests/**</DefaultItemExcludes>
 	</PropertyGroup>
 	<ItemGroup Condition="'$(TargetFramework.TrimEnd(`0123456789`))' == 'net'">
 		<PackageReference
@@ -77,9 +78,15 @@
 			<HintPath>$(StationeersDllDir)/../../BepInEx/plugins/StationeersLaunchPad/StationeersMods.Interface.dll</HintPath>
 			<Private>false</Private>
 		</Reference>
+		<Reference Include="LaunchPadBooster">
+			<HintPath>$(StationeersDllDir)/../../BepInEx/plugins/StationeersLaunchPad/LaunchPadBooster.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
 
-		<!-- Exclude the build-time VersionGenerator helper project from mod compilation -->
+		<!-- Exclude build-time template helpers, asset directories, and unit test projects from mod compilation -->
 		<Compile Remove="Template/**/*.cs" />
+		<Compile Remove="Assets/**/*.cs" />
+		<Compile Remove="tests/**/*.cs" />
 	</ItemGroup>
 	<Target Name="GenerateVersion" BeforeTargets="BeforeBuild">
 		<Exec Command='dotnet run --project Template/VersionGenerator/VersionGenerator.csproj -- VersionInfo.g.cs $(AssemblyName) $(ModID)' />
@@ -94,6 +101,7 @@
 		<Error Condition="!Exists('$(StationeersDllDir)/Assembly-CSharp.dll') and '$(StationeersDirectory)' == '' and '$(STATIONEERS_DIR)' != ''" Text="Could not find Stationeers at STATIONEERS_DIR='$(STATIONEERS_DIR)'." />
 		<Error Condition="!Exists('$(StationeersDllDir)/Assembly-CSharp.dll') and '$(StationeersDirectory)' == '' and '$(STATIONEERS_DIR)' == ''" Text="Could not find Stationeers automatically. Set StationeersDirectory in SprayerMkII.props, pass -p:StationeersDirectory=..., or set STATIONEERS_DIR." />
 		<Error Condition="Exists('$(StationeersDllDir)/Assembly-CSharp.dll') and !Exists('$(StationeersDllDir)/../../BepInEx/plugins/StationeersLaunchPad/StationeersMods.Interface.dll')" Text="Could not find StationeersMods.Interface.dll under BepInEx/plugins/StationeersLaunchPad. Install BepInEx and StationeersLaunchPad in your Stationeers folder before building." />
+		<Error Condition="Exists('$(StationeersDllDir)/Assembly-CSharp.dll') and !Exists('$(StationeersDllDir)/../../BepInEx/plugins/StationeersLaunchPad/LaunchPadBooster.dll')" Text="Could not find LaunchPadBooster.dll under BepInEx/plugins/StationeersLaunchPad. Install StationeersLaunchPad in your Stationeers folder before building." />
 		<Message Importance="Normal" Text="Found Stationeers DLLs at $(StationeersDllDir)" />
 	</Target>
 </Project>

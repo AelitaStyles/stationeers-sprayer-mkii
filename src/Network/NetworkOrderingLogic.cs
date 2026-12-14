@@ -11,6 +11,10 @@ namespace SprayerMkII;
 /// tie-breaking helpers for network painting.
 /// </summary>
 internal static class NetworkOrderingLogic {
+	/// <summary>
+	/// Runs a two-pass BFS over one connected component: outward from <paramref name="seed"/> for
+	/// paint order, and from a deterministic root for stable stripe indices.
+	/// </summary>
 	internal static void ProcessComponent<T>(
 		T seed,
 		HashSet<T> visited,
@@ -66,8 +70,10 @@ internal static class NetworkOrderingLogic {
 		}
 	}
 
-	// Prefer a degree-1 endpoint (lowest world position) so linear runs start at an end;
-	// fall back to the lowest-position node for closed loops.
+	/// <summary>
+	/// Selects the lowest-position degree &lt;= 1 endpoint as the stripe root so linear runs start at an end,
+	/// falling back to the lowest-position paintable node for closed loops.
+	/// </summary>
 	internal static T PickPatternRoot<T>(
 		List<T> component,
 		Dictionary<T, List<T>> adjacency,
@@ -95,6 +101,9 @@ internal static class NetworkOrderingLogic {
 		return bestEndpoint ?? bestAny ?? component[0];
 	}
 
+	/// <summary>
+	/// Compares two world positions rounded to 1 cm precision, tie-breaking by <c>ReferenceId</c>.
+	/// </summary>
 	internal static int ComparePosition(
 		float ax,
 		float ay,

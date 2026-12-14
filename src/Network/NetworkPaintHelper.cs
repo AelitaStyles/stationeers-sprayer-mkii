@@ -24,6 +24,9 @@ namespace SprayerMkII;
 /// pseudo-networks are queried via cached reflection to avoid a hard assembly dependency.
 /// </summary>
 internal static class NetworkPaintHelper {
+	/// <summary>
+	/// A paintable network segment paired with its deterministic stripe pattern step index.
+	/// </summary>
 	internal readonly struct SegmentEntry {
 		public readonly Thing Segment;
 		public readonly int PatternIndex;
@@ -48,6 +51,10 @@ internal static class NetworkPaintHelper {
 	private const string PseudoNetworkInterfaceName = "LibConstruct.IPseudoNetworkMember`1";
 	private static readonly Dictionary<Type, PseudoNetworkInfo> PseudoNetworkCache = new();
 
+	/// <summary>
+	/// Collects all paintable segments belonging to <paramref name="startThing"/>'s network,
+	/// ordered outward from the clicked segment with stable stripe indices.
+	/// </summary>
 	internal static bool TryGetNetworkSegments(Thing startThing, out List<SegmentEntry> ordered) {
 		ordered = null;
 

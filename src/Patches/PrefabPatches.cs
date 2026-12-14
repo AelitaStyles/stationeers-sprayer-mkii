@@ -23,6 +23,9 @@ internal static class PrefabPatches {
 	private static readonly List<SprayCan> CanPrefabs = new();
 	private static readonly List<SprayGun> GunPrefabs = new();
 
+	/// <summary>
+	/// Clears cached prefab references on <see cref="Prefab.Clear"/> while preserving base capacities.
+	/// </summary>
 	internal static void Reset() {
 		CanPrefabs.Clear();
 		GunPrefabs.Clear();
@@ -37,6 +40,9 @@ internal static class PrefabPatches {
 		}
 	}
 
+	/// <summary>
+	/// Reapplies the effective capacity multiplier to all loaded spray paint can prefabs.
+	/// </summary>
 	internal static void RefreshSprayCans() {
 		foreach (var can in CanPrefabs) {
 			if (can != null) {
@@ -45,6 +51,9 @@ internal static class PrefabPatches {
 		}
 	}
 
+	/// <summary>
+	/// Reapplies the effective efficiency multiplier to all loaded Spray Gun prefabs.
+	/// </summary>
 	internal static void RefreshSprayGuns() {
 		foreach (var gun in GunPrefabs) {
 			if (gun != null) {
@@ -69,6 +78,9 @@ internal static class PrefabPatches {
 		can.quantity = scaledMax;
 	}
 
+	/// <summary>
+	/// Sets configured efficiency and copies missing spray audio keys onto a Spray Gun prefab.
+	/// </summary>
 	internal static void ApplyGunEfficiency(SprayGun gun) {
 		if (!GunPrefabs.Contains(gun)) {
 			GunPrefabs.Add(gun);
@@ -88,6 +100,9 @@ internal static class PrefabPatches {
 		}
 	}
 
+	/// <summary>
+	/// Returns the <see cref="SprayCan"/> in <paramref name="gun"/>'s secondary slot, or <c>null</c>.
+	/// </summary>
 	internal static SprayCan GetSecondarySprayCan(this SprayGun gun) {
 		if (gun?.Slots == null) {
 			return null;
@@ -103,6 +118,9 @@ internal static class PrefabPatches {
 	}
 }
 
+/// <summary>
+/// Supplies readable display names for the MkII's Primary Paint and Secondary Paint slots.
+/// </summary>
 [HarmonyPatch(typeof(Slot), nameof(Slot.DisplayName), MethodType.Getter)]
 internal static class SlotDisplayNamePatch {
 	[HarmonyPrefix]

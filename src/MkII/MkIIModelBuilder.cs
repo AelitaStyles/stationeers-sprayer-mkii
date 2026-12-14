@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Reflection;
 using Assets.Scripts;
 using Assets.Scripts.Objects;
@@ -16,23 +15,30 @@ using Object = UnityEngine.Object;
 namespace SprayerMkII;
 
 /// <summary>
-/// Loads the ItemSprayGunMkII model from Assets/sprayermkii.assets (preloaded, disk, or embedded),
+/// Loads the ItemSprayGunMkII model from the embedded sprayermkii.assets bundle,
 /// replaces the cloned vanilla SprayGun visuals and collider, wires up twin paint can slots,
 /// and handles recolouring the paintable MkII body.
 /// </summary>
 internal static class MkIIModelBuilder {
 	private const string BundleFileName = "sprayermkii.assets";
-	private const string BundleDiskPath = "Assets/" + BundleFileName;
 	private const string EmbeddedBundleResource = "SprayerMkII.Assets." + BundleFileName;
+	private const string BundleModelAssetName = "SprayerMkII";
 
-	// Fallback slot offsets (in metres) when building without the optional AssetBundle.
-	private static readonly Vector3 DefaultPrimaryBayPos = new(-0.16f, -0.06f, -0.056f);
-	private static readonly Vector3 DefaultSecondaryBayPos = new(-0.16f, -0.06f, 0.056f);
+	// Twin paint can bay mount transforms (in metres) relative to the SprayGun root.
+	private static readonly Vector3 PrimaryBayPos = new(-0.1623f, -0.0292f, -0.0928f);
+	private static readonly Quaternion PrimaryBayRot = new(0.0064f, 0.9181f, 0.396f, 0.0147f);
+	private static readonly Vector3 SecondaryBayPos = new(-0.1623f, -0.0292f, 0.0928f);
+	private static readonly Quaternion SecondaryBayRot = new(-0.396f, 0f, 0f, 0.9182f);
 
 	// Orange swatch (#FF662B) in the model texture atlas that gets recoloured when the MkII is painted.
 	private static readonly Color32 PaintableOrangeRgb = new(255, 102, 43, 255);
 	private static readonly Dictionary<int, Material> PaintedMaterials = new();
-	private static AssetBundle _cachedBundle;
+	private static readonly EmbeddedBundleHandle BundleHandle = new(
+		Assembly.GetExecutingAssembly(),
+		BundleFileName,
+		EmbeddedBundleResource
+	);
+	private static bool _ownsBaseMaterial;
 
 	internal static Material BaseMaterial { get; private set; }
 
@@ -49,98 +55,85 @@ internal static class MkIIModelBuilder {
 			Object.Destroy(mat);
 		}
 		PaintedMaterials.Clear();
+
+		if (_ownsBaseMaterial && BaseMaterial != null) {
+			Object.Destroy(BaseMaterial);
+		}
+		_ownsBaseMaterial = false;
 		BaseMaterial = null;
 	}
 
+	/// <summary>
+	/// Applies the MkII bundle model, collider, blueprint, and twin paint can bays to the cloned prefab.
+	/// </summary>
 	internal static void ApplyModelAndSlots(SprayGun mk2, SprayGun vanillaGun) {
-		Transform primaryMount = null;
-		Transform secondaryMount = null;
-
-		if (TryApplyAssetBundle(mk2, vanillaGun, out var bundleBounds, out primaryMount, out secondaryMount)) {
-			FitCollider(mk2, bundleBounds);
-			ReplaceBlueprint(mk2, vanillaGun);
+		if (TryApplyAssetBundle(mk2, vanillaGun, out var modelRoot)) {
+			PrefabRegistryHelper.FitBoundsToModel(
+				mk2,
+				modelRoot,
+				stripMeshColliders: true,
+				addBoxColliderIfMissing: true
+			);
+			PrefabRegistryHelper.ReplaceBlueprintMesh(mk2, vanillaGun, modelRoot);
 		} else {
 			SprayerMkIIPlugin.Log.LogWarning($"AssetBundle '{BundleFileName}' not found or empty; using vanilla SprayGun mesh.");
 		}
 
-		SetupTwinSlots(mk2, primaryMount, secondaryMount);
+		SetupTwinSlots(mk2);
 		mk2.CachePrefabBounds();
 	}
 
-	private static bool TryApplyAssetBundle(
-		SprayGun mk2,
-		SprayGun vanillaGun,
-		out Bounds combinedBounds,
-		out Transform primaryMount,
-		out Transform secondaryMount
-	) {
-		combinedBounds = default;
-		primaryMount = null;
-		secondaryMount = null;
+	private static bool TryApplyAssetBundle(SprayGun mk2, SprayGun vanillaGun, out GameObject modelRoot) {
+		modelRoot = null;
 
 		var bundle = LoadBundle();
 		if (bundle == null) {
 			return false;
 		}
 
-		var prefabAsset = bundle.LoadAsset<GameObject>(MkIIPrefabFactory.PrefabName);
-		if (prefabAsset == null) {
-			foreach (var name in bundle.GetAllAssetNames()) {
-				prefabAsset = bundle.LoadAsset<GameObject>(name);
-				if (prefabAsset != null) {
-					break;
-				}
-			}
-		}
-
-		if (prefabAsset == null) {
-			SprayerMkIIPlugin.Log.LogWarning($"AssetBundle '{BundleFileName}' contained no GameObject prefab.");
+		var modelAsset = EmbeddedBundleLoader.FindAssetByNames(bundle, BundleModelAssetName);
+		if (modelAsset == null) {
+			SprayerMkIIPlugin.Log.LogWarning($"AssetBundle '{BundleFileName}' contained no '{BundleModelAssetName}' model.");
 			return false;
 		}
 
-		var modelRoot = Object.Instantiate(prefabAsset, mk2.transform, false);
+		modelRoot = Object.Instantiate(modelAsset, mk2.transform, false);
 		modelRoot.name = "MkII_BundleModel";
 		PrefabRegistryHelper.SetLayerRecursively(modelRoot, mk2.gameObject.layer);
 
-		var bundleLever = FindChildByNames(modelRoot.transform, "SprayPaintGunLever");
-		var bundleHasLeverMesh = bundleLever != null && bundleLever.GetComponentInChildren<MeshFilter>(true) != null;
-
-		StripVanillaVisuals(mk2, preserveVanillaLever: !bundleHasLeverMesh, excludeRoot: modelRoot.transform);
-
-		var hasBounds = false;
-		foreach (var mf in modelRoot.GetComponentsInChildren<MeshFilter>(true)) {
-			if (mf.sharedMesh == null) {
-				continue;
-			}
-
-			var b = PrefabRegistryHelper.TransformBounds(mf.transform, mk2.transform, mf.sharedMesh.bounds);
-			if (!hasBounds) {
-				combinedBounds = b;
-				hasBounds = true;
-			} else {
-				combinedBounds.Encapsulate(b);
-			}
-		}
+		StripVanillaVisuals(mk2, excludeRoot: modelRoot.transform);
 
 		var instancedShader = PrefabMaterialHelper.ResolveStationeersShader(vanillaGun);
 		PrefabMaterialHelper.RebindBundleShaders(modelRoot, instancedShader);
 
+		var coloursTex = EmbeddedBundleLoader.FindAssetByNames<Texture2D>(bundle, "colours");
 		Material bundleMaterial = null;
+		var ownsBundleMaterial = false;
 		foreach (var mr in modelRoot.GetComponentsInChildren<MeshRenderer>(true)) {
-			foreach (var mat in mr.sharedMaterials) {
-				if (mat != null) {
-					bundleMaterial = mat;
-					break;
+			var mats = mr.sharedMaterials;
+			if (mats == null || mats.Length == 0) continue;
+
+			var updated = false;
+			for (var i = 0; i < mats.Length; i++) {
+				var mat = mats[i];
+				if (mat == null) continue;
+				if (coloursTex != null && mat.mainTexture == null) {
+					mat = new Material(mat) {
+						name = "SprayerMkIIMaterial",
+						mainTexture = coloursTex
+					};
+					mats[i] = mat;
+					updated = true;
+					if (bundleMaterial == null) {
+						ownsBundleMaterial = true;
+					}
 				}
+				bundleMaterial ??= mat;
 			}
-			if (bundleMaterial != null) {
-				break;
+			if (updated) {
+				mr.sharedMaterials = mats;
 			}
 		}
-
-		primaryMount = FindChildByNames(modelRoot.transform, "SlotLocation_Primary", "Slot1");
-		secondaryMount = FindChildByNames(modelRoot.transform, "SlotLocation_Secondary", "Slot2");
-		WireLatchToVanillaTransform(mk2, modelRoot, bundleHasLeverMesh);
 
 		// Clear stale vanilla renderer caches so Thing.Awake() registers the bundle renderers on spawn.
 		// Keep vanilla's PaintableMaterial so painting resolves a valid swatch while our SetCustomColor
@@ -148,67 +141,26 @@ internal static class MkIIModelBuilder {
 		mk2.Renderers?.Clear();
 		mk2.RocketRenderers?.Clear();
 		BaseMaterial = bundleMaterial;
+		_ownsBaseMaterial = ownsBundleMaterial;
 		mk2.PaintableMaterial = vanillaGun.PaintableMaterial;
 
-		SprayerMkIIPlugin.Log.LogInfo($"Applied AssetBundle model '{prefabAsset.name}' for {MkIIPrefabFactory.PrefabName}.");
-		return hasBounds;
+		SprayerMkIIPlugin.Log.LogInfo($"Applied AssetBundle model '{modelAsset.name}' for {MkIIPrefabFactory.PrefabName}.");
+		return modelRoot.GetComponentInChildren<MeshFilter>(true)?.sharedMesh != null;
 	}
 
-	private static AssetBundle LoadBundle() {
-		if (_cachedBundle != null) {
-			return _cachedBundle;
-		}
+	private static AssetBundle LoadBundle() => BundleHandle.Load();
 
-		// StationeersLaunchPad preloads *.assets files from <ModDir>/Assets/.
-		foreach (var loaded in AssetBundle.GetAllLoadedAssetBundles()) {
-			if (loaded != null && string.Equals(loaded.name, BundleFileName, StringComparison.OrdinalIgnoreCase)) {
-				SprayerMkIIPlugin.Log.LogInfo($"Using preloaded MkII AssetBundle '{loaded.name}'.");
-				_cachedBundle = loaded;
-				return _cachedBundle;
-			}
-		}
+	/// <summary>Unloads the embedded AssetBundle on plugin shutdown.</summary>
+	internal static void Shutdown() => BundleHandle.Unload(unloadAllLoadedObjects: false);
 
-		var modDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-		if (!string.IsNullOrEmpty(modDir)) {
-			var diskPath = Path.Combine(modDir, BundleDiskPath);
-			if (File.Exists(diskPath)) {
-				SprayerMkIIPlugin.Log.LogInfo($"Loading MkII AssetBundle from disk: {diskPath}");
-				_cachedBundle = AssetBundle.LoadFromFile(diskPath);
-				return _cachedBundle;
-			}
-		}
-
-		using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(EmbeddedBundleResource);
-		if (stream != null) {
-			SprayerMkIIPlugin.Log.LogInfo("Loading embedded MkII AssetBundle.");
-			_cachedBundle = AssetBundle.LoadFromStream(stream);
-			return _cachedBundle;
-		}
-
-		return null;
-	}
-
-	private static void StripVanillaVisuals(SprayGun mk2, bool preserveVanillaLever, Transform excludeRoot) {
-		foreach (var lod in mk2.GetComponentsInChildren<LODGroup>(true)) {
-			if (excludeRoot != null && lod.transform.IsChildOf(excludeRoot)) {
-				continue;
-			}
-			Object.DestroyImmediate(lod);
-		}
-
-		foreach (var mf in mk2.GetComponentsInChildren<MeshFilter>(true)) {
-			if (excludeRoot != null && mf.transform.IsChildOf(excludeRoot)) {
-				continue;
-			}
-			if (preserveVanillaLever && IsUnderNamedTransform(mf.transform, "SprayPaintGunLever")) {
-				continue;
-			}
-
-			if (mf.TryGetComponent<MeshRenderer>(out var mr)) {
-				Object.DestroyImmediate(mr);
-			}
-			Object.DestroyImmediate(mf);
-		}
+	private static void StripVanillaVisuals(SprayGun mk2, Transform excludeRoot) {
+		// The FBX replaces only the gun body; keep the vanilla SprayPaintGunLever so the cloned Animator drives it.
+		PrefabRegistryHelper.StripMeshComponents(
+			mk2.gameObject,
+			exclude: t => (excludeRoot != null && t.IsChildOf(excludeRoot))
+				|| IsUnderNamedTransform(t, "SprayPaintGunLever"),
+			stripLodGroups: true
+		);
 	}
 
 	private static bool IsUnderNamedTransform(Transform t, string name) {
@@ -220,56 +172,13 @@ internal static class MkIIModelBuilder {
 		return false;
 	}
 
-	private static void FitCollider(SprayGun mk2, Bounds bounds) {
-		foreach (var mc in mk2.GetComponentsInChildren<MeshCollider>(true)) {
-			if (!mc.isTrigger) {
-				Object.DestroyImmediate(mc);
-			}
-		}
-
-		BoxCollider box = null;
-		foreach (var col in mk2.GetComponentsInChildren<BoxCollider>(true)) {
-			if (!col.isTrigger) {
-				box = col;
-				break;
-			}
-		}
-
-		box ??= mk2.gameObject.AddComponent<BoxCollider>();
-		box.center = bounds.center;
-		box.size = bounds.size;
-	}
-
-	private static void ReplaceBlueprint(SprayGun mk2, SprayGun vanillaGun) {
-		var firstMesh = mk2.GetComponentInChildren<MeshFilter>(true)?.sharedMesh;
-		if (vanillaGun.Blueprint == null || firstMesh == null) {
-			return;
-		}
-
-		var bp = Object.Instantiate(vanillaGun.Blueprint);
-		bp.name = "ItemSprayGunMkII_Blueprint";
-		bp.SetActive(false);
-
-		if (Prefab.PrefabsGameObject != null) {
-			bp.transform.SetParent(Prefab.PrefabsGameObject.transform, false);
-		}
-
-		var filter = bp.GetComponentInChildren<MeshFilter>(true);
-		if (filter != null) {
-			filter.sharedMesh = firstMesh;
-		}
-
-		mk2.Blueprint = bp;
-	}
-
-	private static void SetupTwinSlots(SprayGun mk2, Transform primaryOverride, Transform secondaryOverride) {
+	private static void SetupTwinSlots(SprayGun mk2) {
 		if (mk2.Slots == null || mk2.Slots.Count == 0) {
 			SprayerMkIIPlugin.Log.LogWarning("Cloned SprayGun has no slots to configure.");
 			return;
 		}
 
 		var primary = mk2.Slots[0];
-		var canRotation = primary.Location != null ? primary.Location.localRotation : Quaternion.identity;
 
 		Interactable slot1Interactable = null;
 		if (mk2.Interactables != null) {
@@ -284,15 +193,13 @@ internal static class MkIIModelBuilder {
 		primary.Parent = mk2;
 		primary.StringKey = PrefabPatches.PrimarySlotKey;
 		primary.StringHash = Animator.StringToHash(PrefabPatches.PrimarySlotKey);
-		primary.Location = primaryOverride != null
-			? primaryOverride
-			: CreateMount(mk2.transform, "SlotLocation_Primary", DefaultPrimaryBayPos, canRotation);
+		primary.Location = CreateMount(mk2.transform, "SlotLocation_Primary", PrimaryBayPos, PrimaryBayRot);
 		primary.HidesOccupant = false;
 		primary.OccupantCastsShadows = true;
 		primary.Action = InteractableType.Slot1;
 		primary._index = 0;
 
-		var primaryCol = EnsureSlotCollider(primary.Location, primary.Collider, "SlotCollider_Primary");
+		var primaryCol = CreateSlotCollider(primary.Location, primary.Collider, "SlotCollider_Primary");
 		if (primary.Collider != null && primary.Collider != primaryCol && primary.Collider.gameObject != mk2.gameObject) {
 			Object.DestroyImmediate(primary.Collider.gameObject);
 		}
@@ -310,10 +217,8 @@ internal static class MkIIModelBuilder {
 			mk2.Slots.RemoveAt(mk2.Slots.Count - 1);
 		}
 
-		var secondaryLoc = secondaryOverride != null
-			? secondaryOverride
-			: CreateMount(mk2.transform, "SlotLocation_Secondary", DefaultSecondaryBayPos, canRotation);
-		var secondaryCol = EnsureSlotCollider(secondaryLoc, primaryCol, "SlotCollider_Secondary");
+		var secondaryLoc = CreateMount(mk2.transform, "SlotLocation_Secondary", SecondaryBayPos, SecondaryBayRot);
+		var secondaryCol = CreateSlotCollider(secondaryLoc, primaryCol, "SlotCollider_Secondary");
 
 		var secondary = new Slot {
 			StringKey = PrefabPatches.SecondarySlotKey,
@@ -368,12 +273,7 @@ internal static class MkIIModelBuilder {
 		mk2.Slots.Add(secondary);
 	}
 
-	private static BoxCollider EnsureSlotCollider(Transform mount, BoxCollider template, string name) {
-		var existing = mount.GetComponentInChildren<BoxCollider>(true);
-		if (existing != null) {
-			return existing;
-		}
-
+	private static BoxCollider CreateSlotCollider(Transform mount, BoxCollider template, string name) {
 		var targetLayer = template != null ? template.gameObject.layer : mount.gameObject.layer;
 		var go = new GameObject(name) { layer = targetLayer };
 		go.transform.SetParent(mount, false);
@@ -392,35 +292,11 @@ internal static class MkIIModelBuilder {
 		return mount;
 	}
 
-	private static void WireLatchToVanillaTransform(SprayGun mk2, GameObject modelRoot, bool bundleHasLeverMesh) {
-		var bundleLever = FindChildByNames(modelRoot.transform, "SprayPaintGunLever");
-		if (bundleLever == null || !bundleHasLeverMesh) {
-			return;
-		}
-
-		var vanillaLever = FindChildByNames(mk2.transform, "SprayPaintGunLever");
-		if (vanillaLever == null || bundleLever == vanillaLever) {
-			return;
-		}
-
-		// Reparent under the vanilla latch Transform so the cloned On/Off Animator drives it.
-		bundleLever.SetParent(vanillaLever, true);
-	}
-
-	private static Transform FindChildByNames(Transform root, params string[] names) {
-		foreach (var name in names) {
-			foreach (var t in root.GetComponentsInChildren<Transform>(true)) {
-				if (string.Equals(t.name, name, StringComparison.OrdinalIgnoreCase)) {
-					return t;
-				}
-			}
-		}
-
-		return null;
-	}
-
+	/// <summary>
+	/// Returns a cached or newly generated painted body material for <paramref name="swatch"/>.
+	/// </summary>
 	internal static Material GetPaintedMaterial(ColorSwatch swatch) {
-		if (GameManager.IsBatchMode || BaseMaterial == null) {
+		if (PrefabRegistryHelper.IsHeadless || BaseMaterial == null) {
 			return swatch?.Normal;
 		}
 
@@ -463,8 +339,11 @@ internal static class MkIIModelBuilder {
 		return paintedMat;
 	}
 
+	/// <summary>
+	/// Applies the recoloured MkII body material matching <paramref name="thing"/>'s current custom colour.
+	/// </summary>
 	internal static void ApplyPaintedMaterial(Thing thing) {
-		if (GameManager.IsBatchMode || thing == null || BaseMaterial == null) {
+		if (PrefabRegistryHelper.IsHeadless || thing == null || BaseMaterial == null) {
 			return;
 		}
 
@@ -538,31 +417,40 @@ internal static class MkIIModelBuilder {
 	}
 }
 
+/// <summary>
+/// Reapplies the recoloured MkII body material after <see cref="Thing.SetCustomColor(bool)"/>.
+/// </summary>
 [HarmonyPatch(typeof(Thing), nameof(Thing.SetCustomColor), new[] { typeof(bool) })]
 internal static class MkIISetCustomColorBoolPatch {
 	[HarmonyPostfix]
 	private static void Postfix(Thing __instance) {
-		if (__instance != null && __instance.PrefabHash == MkIIPrefabFactory.PrefabHash) {
+		if (SprayerMkIIApi.IsMkII(__instance)) {
 			MkIIModelBuilder.ApplyPaintedMaterial(__instance);
 		}
 	}
 }
 
+/// <summary>
+/// Reapplies the recoloured MkII body material after <see cref="Thing.SetCustomColor(int, bool)"/>.
+/// </summary>
 [HarmonyPatch(typeof(Thing), nameof(Thing.SetCustomColor), new[] { typeof(int), typeof(bool) })]
 internal static class MkIISetCustomColorIntPatch {
 	[HarmonyPostfix]
 	private static void Postfix(Thing __instance) {
-		if (__instance != null && __instance.PrefabHash == MkIIPrefabFactory.PrefabHash) {
+		if (SprayerMkIIApi.IsMkII(__instance)) {
 			MkIIModelBuilder.ApplyPaintedMaterial(__instance);
 		}
 	}
 }
 
+/// <summary>
+/// Reapplies the recoloured MkII body material after <see cref="Thing.SetCustomColor(ColorSwatch)"/>.
+/// </summary>
 [HarmonyPatch(typeof(Thing), nameof(Thing.SetCustomColor), new[] { typeof(ColorSwatch) })]
 internal static class MkIISetCustomColorSwatchPatch {
 	[HarmonyPostfix]
 	private static void Postfix(Thing __instance) {
-		if (__instance != null && __instance.PrefabHash == MkIIPrefabFactory.PrefabHash) {
+		if (SprayerMkIIApi.IsMkII(__instance)) {
 			MkIIModelBuilder.ApplyPaintedMaterial(__instance);
 		}
 	}

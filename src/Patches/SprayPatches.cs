@@ -10,6 +10,7 @@ using Assets.Scripts.Localization2;
 using Assets.Scripts.Objects;
 using Assets.Scripts.Objects.Items;
 using HarmonyLib;
+using Stationeers.PrefabKit;
 using UnityEngine;
 
 namespace SprayerMkII;
@@ -33,12 +34,18 @@ internal static class SprayPatches {
 
 	private static SprayGun _activeSprayGun;
 
+	/// <summary>
+	/// Clears active local spray audio tracking on world unload or plugin shutdown.
+	/// </summary>
 	internal static void Reset() {
 		_activeSprayGun = null;
 	}
 
+	/// <summary>
+	/// Loops the continuous spray hiss while a local whole-network paint action is in progress.
+	/// </summary>
 	internal static void TickSprayAudio() {
-		if (GameManager.IsBatchMode) {
+		if (PrefabRegistryHelper.IsHeadless) {
 			return;
 		}
 		var inv = InventoryManager.Instance;
@@ -83,7 +90,7 @@ internal static class SprayPatches {
 		if (attack.SourceItem is not SprayGun sprayGun) {
 			return true;
 		}
-		var isLocalPlayer = !GameManager.IsBatchMode && attack.ActiveHand?.Parent == InventoryManager.Parent;
+		var isLocalPlayer = !PrefabRegistryHelper.IsHeadless && attack.ActiveHand?.Parent == InventoryManager.Parent;
 #pragma warning restore Harmony003
 
 		var remoteOptions = MultiplayerSync.CurrentRemoteSprayOptions;
@@ -137,6 +144,10 @@ internal static class SprayPatches {
 		}
 
 		var primarySwatch = GameManager.GetColorSwatch(primaryMat);
+		if (primarySwatch == null || !primarySwatch.IsSet) {
+			return action.Fail(GameStrings.NotEnoughSprayPaint, gun.ToTooltip());
+		}
+
 		var secondaryCan = gun.GetSecondarySprayCan();
 		var isDualCan = secondaryCan != null && secondaryCan != primaryCan;
 
@@ -146,8 +157,16 @@ internal static class SprayPatches {
 			return action.Fail(GameStrings.NotEnoughSprayPaint, gun.ToTooltip());
 		}
 
-		var hasSecondary = isDualCan && secondaryCan.PaintMaterial != null;
-		var secondarySwatch = hasSecondary ? GameManager.GetColorSwatch(secondaryCan.PaintMaterial) : null;
+		var secondarySwatch = isDualCan && secondaryCan.PaintMaterial != null
+			? GameManager.GetColorSwatch(secondaryCan.PaintMaterial)
+			: null;
+		var hasSecondary = secondarySwatch != null && secondarySwatch.IsSet;
+
+		var blockedReason = SprayerMkIIApi.ValidateCanForTarget(primaryCan, targetThing)
+			?? (isDualCan ? SprayerMkIIApi.ValidateCanForTarget(secondaryCan, targetThing) : null);
+		if (!string.IsNullOrEmpty(blockedReason)) {
+			return action.Fail(blockedReason);
+		}
 
 		var toPaint = new List<(Thing Segment, bool UseSecondary)>(networkSegments.Count);
 		foreach (var entry in networkSegments) {
@@ -253,6 +272,9 @@ internal static class SprayPatches {
 		return count;
 	}
 
+	/// <summary>
+	/// Returns the parsed stripe pattern from local config, cached until the raw string changes.
+	/// </summary>
 	internal static bool[] GetStripePattern() {
 		var raw = SprayerMkIIPlugin.StripePattern?.Value ?? "PPS";
 		if (string.Equals(raw, _cachedPatternRaw, StringComparison.Ordinal)) {
@@ -311,14 +333,23 @@ internal static class SprayPatches {
 		}
 
 		if (modifierKey != KeyCode.None) {
-			sb.AppendLine($"Hold {SprayInputHelper.FormatKeyName(modifierKey)} to paint a single segment");
+			sb.AppendLine($"Hold {SprayInputHelper.FormatKeyName(modifierKey)} for single segment");
 		}
 		return sb.ToString();
 	}
 }
 
+/// <summary>
+/// Input helpers for the single-segment paint modifier key.
+/// </summary>
 internal static class SprayInputHelper {
+	/// <summary>
+	/// Returns <c>true</c> while the configured single-segment modifier key is held on a client.
+	/// </summary>
 	internal static bool IsSinglePaintModifierHeld() {
+		if (PrefabRegistryHelper.IsHeadless) {
+			return false;
+		}
 		var key = SprayerMkIIPlugin.GetSanitizedSinglePaintKey();
 		if (key == KeyCode.None) {
 			return false;
@@ -326,10 +357,8 @@ internal static class SprayInputHelper {
 		return Input.GetKey(key) || (key == KeyCode.LeftShift && Input.GetKey(KeyCode.RightShift));
 	}
 
-	internal static string FormatKeyName(KeyCode key) => key switch {
-		KeyCode.LeftShift or KeyCode.RightShift => "Shift",
-		KeyCode.LeftControl or KeyCode.RightControl => "Ctrl",
-		KeyCode.LeftAlt or KeyCode.RightAlt => "Alt",
-		_ => key.ToString()
-	};
+	/// <summary>
+	/// Formats a <see cref="KeyCode"/> into a short display label for action tooltips.
+	/// </summary>
+	internal static string FormatKeyName(KeyCode key) => Stationeers.ModKit.KeyLabelFormatter.FormatKeyName(key);
 }

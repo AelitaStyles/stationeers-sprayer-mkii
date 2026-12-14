@@ -7,7 +7,7 @@
 ## Building & Testing
 - Follow [README.md](README.md#building).
 - Match existing code style (tabs, file-scoped namespaces, MIT header); Release builds must pass with 0 warnings and 0 errors (`dotnet build -c Release`).
-- Deploy with `./deploy.sh` and test in-game.
+- Deploy with `./build.sh` and test in-game.
 
 ## AI Policy
 Applies to maintainers and contributors alike:

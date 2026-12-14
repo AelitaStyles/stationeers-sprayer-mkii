@@ -60,41 +60,14 @@ internal static class MkIIPrefabFactory {
 			return null;
 		}
 
-		// Clone under an inactive root so Awake() stays dormant while modifying the prefab,
-		// while keeping cloneGo.activeSelf true (matching vanilla). Setting activeSelf false
-		// prevents spawned instances from running Awake(), leaving DamageState null on save.
-		var tempRoot = new GameObject("SprayerMkII_TempCloneRoot");
-		tempRoot.SetActive(false);
-
-		SprayGun mk2;
-		try {
-			var cloneGo = Object.Instantiate(vanillaGun.gameObject, tempRoot.transform);
-			cloneGo.name = PrefabName;
-			cloneGo.SetActive(vanillaGun.gameObject.activeSelf);
-
-			mk2 = cloneGo.GetComponent<SprayGun>();
-			if (mk2 == null) {
-				Object.DestroyImmediate(cloneGo);
-				SprayerMkIIPlugin.Log.LogError("Cloned prefab is missing SprayGun component.");
-				return null;
-			}
-
-			mk2.PrefabName = PrefabName;
-			mk2.PrefabHash = PrefabHash;
-			mk2._originalPrefab = mk2;
-			mk2.RecipeTier = MachineTier.TierTwo;
-
-			MkIIModelBuilder.ApplyModelAndSlots(mk2, vanillaGun);
-			PrefabPatches.ApplyGunEfficiency(mk2);
-
-			if (Prefab.PrefabsGameObject != null) {
-				cloneGo.transform.SetParent(Prefab.PrefabsGameObject.transform, false);
-			} else {
-				cloneGo.transform.SetParent(null, false);
-				Object.DontDestroyOnLoad(cloneGo);
-			}
-		} finally {
-			Object.DestroyImmediate(tempRoot);
+		var mk2 = PrefabCloneHelper.CloneDormant(vanillaGun, PrefabName, clone => {
+			clone.RecipeTier = MachineTier.TierTwo;
+			MkIIModelBuilder.ApplyModelAndSlots(clone, vanillaGun);
+			PrefabPatches.ApplyGunEfficiency(clone);
+		});
+		if (mk2 == null) {
+			SprayerMkIIPlugin.Log.LogError("Cloned prefab is missing SprayGun component.");
+			return null;
 		}
 
 		AssignThumbnail(mk2, vanillaGun);
@@ -109,7 +82,7 @@ internal static class MkIIPrefabFactory {
 	/// Re-renders or re-syncs the MkII thumbnail with <see cref="InputPrefabs"/> once fabricator lists exist.
 	/// </summary>
 	internal static void RefreshThumbnail() {
-		if (GameManager.IsBatchMode || MkIIPrefab == null) {
+		if (PrefabRegistryHelper.IsHeadless || MkIIPrefab == null) {
 			return;
 		}
 
@@ -124,7 +97,7 @@ internal static class MkIIPrefabFactory {
 	}
 
 	private static void AssignThumbnail(SprayGun mk2, SprayGun vanillaGun) {
-		if (GameManager.IsBatchMode) {
+		if (PrefabRegistryHelper.IsHeadless) {
 			return;
 		}
 
@@ -151,7 +124,7 @@ internal static class MkIIPrefabFactory {
 	/// Returns a cached or newly rendered painted inventory thumbnail for the MkII in <paramref name="swatch"/>.
 	/// </summary>
 	internal static Sprite GetOrRenderPaintedThumbnail(ColorSwatch swatch, int colorIndex) {
-		if (GameManager.IsBatchMode || MkIIPrefab == null || swatch == null || !swatch.IsSet || colorIndex < 0) {
+		if (PrefabRegistryHelper.IsHeadless || MkIIPrefab == null || swatch == null || !swatch.IsSet || colorIndex < 0) {
 			return null;
 		}
 
@@ -222,7 +195,7 @@ internal static class StationpediaInitializePatch {
 }
 
 /// <summary>
-/// Ensures the MkII prefab is registered before world save data is loaded.
+/// Registers the MkII prefab before world save data is loaded.
 /// </summary>
 [HarmonyPatch(typeof(WorldManager), nameof(WorldManager.BeforeLoadDataFiles))]
 internal static class WorldManagerBeforeLoadDataFilesPatch {
@@ -233,19 +206,6 @@ internal static class WorldManagerBeforeLoadDataFilesPatch {
 		} catch (Exception ex) {
 			SprayerMkIIPlugin.Log.LogError($"Failed to register {MkIIPrefabFactory.PrefabName}: {ex}");
 		}
-	}
-}
-
-/// <summary>
-/// Resets all SprayerMkII static prefab, material, thumbnail, and multiplayer caches on <see cref="Prefab.Clear"/>.
-/// </summary>
-[HarmonyPatch(typeof(Prefab), nameof(Prefab.Clear))]
-internal static class PrefabClearPatch {
-	[HarmonyPostfix]
-	private static void Postfix() {
-		SprayerMkIIPlugin.Lifecycle.RunClearPrefabs(ex =>
-			SprayerMkIIPlugin.Log?.LogError($"[{SprayerMkIIPlugin.PluginName}] ClearPrefabs callback failed: {ex}")
-		);
 	}
 }
 

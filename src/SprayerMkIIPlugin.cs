@@ -42,17 +42,21 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 
 	private Harmony _harmony;
 
+	/// <summary>Returns the configured paint can capacity multiplier clamped to 1..100.</summary>
 	internal static float GetSanitizedCanCapacityMultiplier() =>
 		SanitizeFloat(PaintCanCapacityMultiplier?.Value ?? 5f, 1f, 100f, 5f);
 
+	/// <summary>Returns the configured Spray Gun efficiency multiplier clamped to 1..32.</summary>
 	internal static float GetSanitizedSprayGunEfficiency(float fallback = 6f) =>
 		SanitizeFloat(SprayGunEfficiency?.Value ?? fallback, 1f, 32f, fallback);
 
+	/// <summary>Returns the configured single-segment modifier key, falling back to LeftShift if invalid.</summary>
 	internal static KeyCode GetSanitizedSinglePaintKey() {
 		var key = SinglePaintModifierKey?.Value ?? KeyCode.LeftShift;
 		return Enum.IsDefined(typeof(KeyCode), key) ? key : KeyCode.LeftShift;
 	}
 
+	/// <summary>Clamps <paramref name="value"/> to [<paramref name="min"/>, <paramref name="max"/>], replacing NaN/Infinity with <paramref name="fallback"/>.</summary>
 	internal static float SanitizeFloat(float value, float min, float max, float fallback) =>
 		ThingLifetime.SanitizeFloat(value, fallback, min, max);
 
@@ -65,7 +69,7 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 				"CapacityMultiplier",
 				5f,
 				new ConfigDescription(
-					"Paint can capacity multiplier (5x = 100 sprays by hand).",
+					"Paint can capacity multiplier (5x = 100 hand sprays).",
 					new AcceptableValueRange<float>(1f, 100f)
 				)
 			);
@@ -75,7 +79,7 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 				"Efficiency",
 				6f,
 				new ConfigDescription(
-					"Spray Gun efficiency multiplier over hand spraying (6x with 5x cans = 600 sprays).",
+					"Spray Gun efficiency over hand spraying (6x with 5x cans = 600 sprays).",
 					new AcceptableValueRange<float>(1f, 32f)
 				)
 			);
@@ -85,7 +89,7 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 				"SinglePaintModifierKey",
 				KeyCode.LeftShift,
 				new ConfigDescription(
-					"Hold while spraying to paint a single segment instead of the whole network."
+					"Hold to paint one segment instead of the whole network."
 				)
 			);
 
@@ -94,7 +98,7 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 				"StripePattern",
 				"PPS",
 				new ConfigDescription(
-					"Dual-can stripe pattern for Spray Gun MkII. P/1 = Primary, S/2 = Secondary (e.g. PS, PPS; max 16 steps)."
+					"Dual-can stripe pattern. P/1 = primary, S/2 = secondary (max 16 steps)."
 				)
 			);
 
@@ -117,13 +121,17 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 			Lifecycle.Clear();
 			Lifecycle.OnClearWorld(MultiplayerSync.ClearServerOverrides);
 			Lifecycle.OnClearWorld(SprayPatches.Reset);
-			Lifecycle.OnClearPrefabs(PrefabThumbnailRenderer.Reset);
+			Lifecycle.OnClearPrefabs(PrefabCloneHelper.Reset);
 			Lifecycle.OnClearPrefabs(MkIIPrefabFactory.Reset);
 			Lifecycle.OnClearPrefabs(MkIIModelBuilder.Reset);
 			Lifecycle.OnClearPrefabs(PrefabPatches.Reset);
 			Lifecycle.OnClearPrefabs(MultiplayerSync.ClearServerOverrides);
 			Lifecycle.OnShutdown(SprayPatches.Reset);
+			Lifecycle.OnShutdown(PrefabCloneHelper.Reset);
+			Lifecycle.OnShutdown(PrefabLocalization.Reset);
+			Lifecycle.OnShutdown(MkIIModelBuilder.Shutdown);
 			Lifecycle.OnShutdown(MkIIRegistration.Dispose);
+			Lifecycle.OnShutdown(SprayerMkIIApi.Shutdown);
 
 			MkIIRegistration.Initialize();
 
@@ -131,6 +139,7 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 
 			_harmony = new Harmony(PluginGuid);
 			_harmony.PatchAll();
+			Lifecycle.Patch(_harmony, ex => Log?.LogError($"[{PluginName}] Lifecycle callback failed: {ex}"));
 		} catch (Exception ex) {
 			Logger.LogError($"[{PluginName}] Failed to initialise: {ex}");
 		}
