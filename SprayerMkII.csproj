@@ -20,7 +20,8 @@
 		<NoWarn>$(NoWarn);CS0436</NoWarn>
 		<DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
 	</PropertyGroup>
-	<ItemGroup Condition="Exists('Assets/sprayermkii.assets')">
-		<EmbeddedResource Include="Assets/sprayermkii.assets" LogicalName="SprayerMkII.Assets.sprayermkii.assets" />
+	<ItemGroup>
+		<EmbeddedResource Include="Assets/Build/**/*.glb.gz;Assets/Build/**/*.glb;Assets/Build/**/*.dds.gz;Assets/Build/**/*.dds;Assets/Build/**/*.png;Assets/Build/**/*.wav"
+		                  LogicalName="$(AssemblyName).Assets.%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
 </Project>

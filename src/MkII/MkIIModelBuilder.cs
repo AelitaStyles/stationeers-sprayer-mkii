@@ -20,9 +20,7 @@ namespace SprayerMkII;
 /// and handles recolouring the paintable MkII body.
 /// </summary>
 internal static class MkIIModelBuilder {
-	private const string BundleFileName = "sprayermkii.assets";
-	private const string EmbeddedBundleResource = "SprayerMkII.Assets." + BundleFileName;
-	private const string BundleModelAssetName = "SprayerMkII";
+	private const string ModelAssetName = "SprayerMkII";
 
 	// Twin paint can bay mount transforms (in metres) relative to the SprayGun root.
 	private static readonly Vector3 PrimaryBayPos = new(-0.1623f, -0.0292f, -0.0928f);
@@ -33,10 +31,9 @@ internal static class MkIIModelBuilder {
 	// Orange swatch (#FF662B) in the model texture atlas that gets recoloured when the MkII is painted.
 	private static readonly Color32 PaintableOrangeRgb = new(255, 102, 43, 255);
 	private static readonly Dictionary<int, Material> PaintedMaterials = new();
-	private static readonly EmbeddedBundleHandle BundleHandle = new(
+	private static readonly EmbeddedAssetPack AssetPack = new(
 		Assembly.GetExecutingAssembly(),
-		BundleFileName,
-		EmbeddedBundleResource
+		"SprayerMkII.Assets."
 	);
 	private static bool _ownsBaseMaterial;
 
@@ -67,7 +64,7 @@ internal static class MkIIModelBuilder {
 	/// Applies the MkII bundle model, collider, blueprint, and twin paint can bays to the cloned prefab.
 	/// </summary>
 	internal static void ApplyModelAndSlots(SprayGun mk2, SprayGun vanillaGun) {
-		if (TryApplyAssetBundle(mk2, vanillaGun, out var modelRoot)) {
+		if (TryApplyEmbeddedModel(mk2, vanillaGun, out var modelRoot)) {
 			PrefabRegistryHelper.FitBoundsToModel(
 				mk2,
 				modelRoot,
@@ -76,24 +73,19 @@ internal static class MkIIModelBuilder {
 			);
 			PrefabRegistryHelper.ReplaceBlueprintMesh(mk2, vanillaGun, modelRoot);
 		} else {
-			SprayerMkIIPlugin.Log.LogWarning($"AssetBundle '{BundleFileName}' not found or empty; using vanilla SprayGun mesh.");
+			SprayerMkIIPlugin.Log.LogWarning($"Embedded model '{ModelAssetName}' not found or empty; using vanilla SprayGun mesh.");
 		}
 
 		SetupTwinSlots(mk2);
 		mk2.CachePrefabBounds();
 	}
 
-	private static bool TryApplyAssetBundle(SprayGun mk2, SprayGun vanillaGun, out GameObject modelRoot) {
+	private static bool TryApplyEmbeddedModel(SprayGun mk2, SprayGun vanillaGun, out GameObject modelRoot) {
 		modelRoot = null;
 
-		var bundle = LoadBundle();
-		if (bundle == null) {
-			return false;
-		}
-
-		var modelAsset = EmbeddedBundleLoader.FindAssetByNames(bundle, BundleModelAssetName);
+		var modelAsset = AssetPack.LoadModel(ModelAssetName);
 		if (modelAsset == null) {
-			SprayerMkIIPlugin.Log.LogWarning($"AssetBundle '{BundleFileName}' contained no '{BundleModelAssetName}' model.");
+			SprayerMkIIPlugin.Log.LogWarning($"Embedded assets contained no '{ModelAssetName}' model.");
 			return false;
 		}
 
@@ -106,7 +98,7 @@ internal static class MkIIModelBuilder {
 		var instancedShader = PrefabMaterialHelper.ResolveStationeersShader(vanillaGun);
 		PrefabMaterialHelper.RebindBundleShaders(modelRoot, instancedShader);
 
-		var coloursTex = EmbeddedBundleLoader.FindAssetByNames<Texture2D>(bundle, "colours");
+		var coloursTex = AssetPack.LoadTexture("colours");
 		Material bundleMaterial = null;
 		var ownsBundleMaterial = false;
 		foreach (var mr in modelRoot.GetComponentsInChildren<MeshRenderer>(true)) {
@@ -144,14 +136,12 @@ internal static class MkIIModelBuilder {
 		_ownsBaseMaterial = ownsBundleMaterial;
 		mk2.PaintableMaterial = vanillaGun.PaintableMaterial;
 
-		SprayerMkIIPlugin.Log.LogInfo($"Applied AssetBundle model '{modelAsset.name}' for {MkIIPrefabFactory.PrefabName}.");
+		SprayerMkIIPlugin.Log.LogInfo($"Applied embedded model '{modelAsset.name}' for {MkIIPrefabFactory.PrefabName}.");
 		return modelRoot.GetComponentInChildren<MeshFilter>(true)?.sharedMesh != null;
 	}
 
-	private static AssetBundle LoadBundle() => BundleHandle.Load();
-
-	/// <summary>Unloads the embedded AssetBundle on plugin shutdown.</summary>
-	internal static void Shutdown() => BundleHandle.Unload(unloadAllLoadedObjects: false);
+	/// <summary>Unloads embedded model and texture assets on plugin shutdown.</summary>
+	internal static void Shutdown() => AssetPack.Unload();
 
 	private static void StripVanillaVisuals(SprayGun mk2, Transform excludeRoot) {
 		// The FBX replaces only the gun body; keep the vanilla SprayPaintGunLever so the cloned Animator drives it.
