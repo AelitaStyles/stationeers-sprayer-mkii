@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace SprayerMkII;
 
@@ -23,8 +24,21 @@ internal static class NetworkOrderingLogic {
 		Comparison<T> compareNodes,
 		Action<T, int> emit
 	) where T : class {
+		var paintOrder = CollectComponent(seed, visited, getNeighbors, out var adjacency);
+		var root = PickPatternRoot(paintOrder, adjacency, shouldPaint, compareNodes);
+		var patternIndex = ComputePatternIndices(root, paintOrder.Count, adjacency, shouldPaint);
+		EmitComponent(paintOrder, patternIndex, shouldPaint, emit);
+	}
+
+	/// <summary>Traverses one connected component outward from <paramref name="seed"/> to determine paint order and adjacency.</summary>
+	private static List<T> CollectComponent<T>(
+		T seed,
+		HashSet<T> visited,
+		Func<T, List<T>> getNeighbors,
+		out Dictionary<T, List<T>> adjacency
+	) where T : class {
 		var paintOrder = new List<T>();
-		var adjacency = new Dictionary<T, List<T>>();
+		adjacency = new Dictionary<T, List<T>>();
 		var queue = new Queue<T>();
 		queue.Enqueue(seed);
 
@@ -35,15 +49,22 @@ internal static class NetworkOrderingLogic {
 			var neighbors = getNeighbors(current);
 			adjacency[current] = neighbors;
 
-			foreach (var neighbor in neighbors) {
-				if (visited.Add(neighbor)) {
-					queue.Enqueue(neighbor);
-				}
+			foreach (var neighbor in neighbors.Where(visited.Add)) {
+				queue.Enqueue(neighbor);
 			}
 		}
 
-		var root = PickPatternRoot(paintOrder, adjacency, shouldPaint, compareNodes);
-		var patternIndex = new Dictionary<T, int>(paintOrder.Count) { [root] = 0 };
+		return paintOrder;
+	}
+
+	/// <summary>Computes deterministic stripe indices via BFS from <paramref name="root"/>, skipping non-paintable bridges.</summary>
+	private static Dictionary<T, int> ComputePatternIndices<T>(
+		T root,
+		int capacity,
+		Dictionary<T, List<T>> adjacency,
+		Func<T, bool> shouldPaint
+	) where T : class {
+		var patternIndex = new Dictionary<T, int>(capacity) { [root] = 0 };
 		var distQueue = new Queue<(T Node, int Index)>();
 		distQueue.Enqueue((root, 0));
 
@@ -55,18 +76,24 @@ internal static class NetworkOrderingLogic {
 				continue;
 			}
 
-			foreach (var neighbor in neighbors) {
-				if (!patternIndex.ContainsKey(neighbor)) {
-					patternIndex[neighbor] = nextIndex;
-					distQueue.Enqueue((neighbor, nextIndex));
-				}
+			foreach (var neighbor in neighbors.Where(n => !patternIndex.ContainsKey(n))) {
+				patternIndex[neighbor] = nextIndex;
+				distQueue.Enqueue((neighbor, nextIndex));
 			}
 		}
 
-		foreach (var node in paintOrder) {
-			if (shouldPaint == null || shouldPaint(node)) {
-				emit(node, patternIndex.TryGetValue(node, out var idx) ? idx : 0);
-			}
+		return patternIndex;
+	}
+
+	/// <summary>Emits each paintable node in <paramref name="paintOrder"/> paired with its computed stripe index.</summary>
+	private static void EmitComponent<T>(
+		List<T> paintOrder,
+		Dictionary<T, int> patternIndex,
+		Func<T, bool> shouldPaint,
+		Action<T, int> emit
+	) where T : class {
+		foreach (var node in paintOrder.Where(n => shouldPaint == null || shouldPaint(n))) {
+			emit(node, patternIndex.TryGetValue(node, out var idx) ? idx : 0);
 		}
 	}
 
@@ -83,23 +110,23 @@ internal static class NetworkOrderingLogic {
 		T bestEndpoint = null;
 		T bestAny = null;
 
-		foreach (var node in component) {
-			if (shouldPaint != null && !shouldPaint(node)) {
-				continue;
-			}
-
-			if (bestAny == null || compareNodes(node, bestAny) < 0) {
+		foreach (var node in component.Where(n => shouldPaint == null || shouldPaint(n))) {
+			if (IsEarlierCandidate(node, bestAny, compareNodes)) {
 				bestAny = node;
 			}
 
 			var degree = adjacency.TryGetValue(node, out var neighbors) ? neighbors.Count : 0;
-			if (degree <= 1 && (bestEndpoint == null || compareNodes(node, bestEndpoint) < 0)) {
+			if (degree <= 1 && IsEarlierCandidate(node, bestEndpoint, compareNodes)) {
 				bestEndpoint = node;
 			}
 		}
 
 		return bestEndpoint ?? bestAny ?? component[0];
 	}
+
+	/// <summary>Returns <c>true</c> if <paramref name="candidate"/> orders before <paramref name="currentBest"/>.</summary>
+	private static bool IsEarlierCandidate<T>(T candidate, T currentBest, Comparison<T> compareNodes) where T : class =>
+		currentBest == null || compareNodes(candidate, currentBest) < 0;
 
 	/// <summary>
 	/// Compares two world positions rounded to 1 cm precision, tie-breaking by <c>ReferenceId</c>.
@@ -126,6 +153,7 @@ internal static class NetworkOrderingLogic {
 		return aReferenceId.CompareTo(bReferenceId);
 	}
 
+	/// <summary>Rounds a world coordinate to 1 cm integer units using banker's rounding.</summary>
 	private static int RoundCoord(float coord) =>
 		(int)Math.Round((double)(coord * 100f), MidpointRounding.ToEven);
 }

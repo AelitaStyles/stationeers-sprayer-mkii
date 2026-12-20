@@ -31,14 +31,7 @@ internal static class MkIIPrefabFactory {
 	/// </summary>
 	internal static void Reset() {
 		MkIIPrefab = null;
-		foreach (var sprite in PaintedThumbnails.Values) {
-			if (sprite == null) continue;
-			if (sprite.texture != null) {
-				Object.Destroy(sprite.texture);
-			}
-			Object.Destroy(sprite);
-		}
-		PaintedThumbnails.Clear();
+		PrefabCacheCleanup.DestroyAndClear(PaintedThumbnails);
 	}
 
 	/// <summary>
@@ -49,7 +42,8 @@ internal static class MkIIPrefabFactory {
 			return MkIIPrefab;
 		}
 
-		if (Prefab.Find<SprayGun>(PrefabName) is { } existing) {
+		var existing = Prefab.Find<SprayGun>(PrefabName);
+		if (existing != null) {
 			MkIIPrefab = existing;
 			return existing;
 		}
@@ -87,7 +81,8 @@ internal static class MkIIPrefabFactory {
 		}
 
 		var vanillaGun = Prefab.Find<SprayGun>(VanillaPrefabName);
-		if (MkIIPrefab.Thumbnail != null && MkIIPrefab.Thumbnail != vanillaGun?.Thumbnail) {
+		var vanillaThumb = vanillaGun != null ? vanillaGun.Thumbnail : null;
+		if (MkIIPrefab.Thumbnail != null && MkIIPrefab.Thumbnail != vanillaThumb) {
 			PrefabRegistryHelper.SyncInputPrefabsThumbnail(MkIIPrefab);
 			return;
 		}
@@ -96,6 +91,7 @@ internal static class MkIIPrefabFactory {
 		PrefabRegistryHelper.SyncInputPrefabsThumbnail(MkIIPrefab);
 	}
 
+	/// <summary>Renders and assigns the MkII inventory thumbnail, falling back to vanilla's icon on failure.</summary>
 	private static void AssignThumbnail(SprayGun mk2, SprayGun vanillaGun) {
 		if (PrefabRegistryHelper.IsHeadless) {
 			return;
@@ -113,7 +109,9 @@ internal static class MkIIPrefabFactory {
 		}
 
 		if (vanillaGun != null) {
-			mk2.Thumbnail ??= vanillaGun.Thumbnail;
+			if (mk2.Thumbnail == null) {
+				mk2.Thumbnail = vanillaGun.Thumbnail;
+			}
 			if (mk2.Thumbnails == null || mk2.Thumbnails.Length == 0) {
 				mk2.Thumbnails = vanillaGun.Thumbnails;
 			}
@@ -145,6 +143,7 @@ internal static class MkIIPrefabFactory {
 		return null;
 	}
 
+	/// <summary>Renders an off-screen 3D sprite of the MkII prefab, optionally tinted to <paramref name="swatch"/>.</summary>
 	private static Sprite RenderThumbnailSprite(SprayGun mk2, ColorSwatch swatch = null) {
 		var paintedMat = swatch != null && swatch.IsSet
 			? MkIIModelBuilder.GetPaintedMaterial(swatch)
@@ -170,53 +169,16 @@ internal static class MkIIPrefabFactory {
 }
 
 /// <summary>
-/// Registers localisation and the MkII prefab before fabricator input lists are populated.
+/// Hooks prefab registration, Stationpedia thumbnail refresh, and painted MkII thumbnail lookups.
 /// </summary>
-[HarmonyPatch(typeof(InputPrefabs), nameof(InputPrefabs.PopulateList))]
-internal static class InputPrefabsPopulateListPatch {
-	[HarmonyPrefix]
-	private static void Prefix() {
-		try {
-			MkIIRegistration.RegisterLocalization();
-			MkIIPrefabFactory.EnsureRegistered();
-		} catch (Exception ex) {
-			SprayerMkIIPlugin.Log.LogError($"Failed to register {MkIIPrefabFactory.PrefabName} before InputPrefabs.PopulateList: {ex}");
-		}
-	}
-}
-
-/// <summary>
-/// Refreshes the MkII thumbnail before Stationpedia builds its item icons.
-/// </summary>
-[HarmonyPatch(typeof(Stationpedia), nameof(Stationpedia.Initialize))]
-internal static class StationpediaInitializePatch {
-	[HarmonyPrefix]
-	private static void Prefix() => MkIIPrefabFactory.RefreshThumbnail();
-}
-
-/// <summary>
-/// Registers the MkII prefab before world save data is loaded.
-/// </summary>
-[HarmonyPatch(typeof(WorldManager), nameof(WorldManager.BeforeLoadDataFiles))]
-internal static class WorldManagerBeforeLoadDataFilesPatch {
-	[HarmonyPrefix]
-	private static void Prefix() {
-		try {
-			MkIIPrefabFactory.EnsureRegistered();
-		} catch (Exception ex) {
-			SprayerMkIIPlugin.Log.LogError($"Failed to register {MkIIPrefabFactory.PrefabName}: {ex}");
-		}
-	}
-}
-
-/// <summary>
-/// Supplies painted inventory thumbnails for spawned MkII spray guns.
-/// </summary>
-[HarmonyPatch(typeof(Thing), nameof(Thing.GetThumbnail), new Type[0])]
-internal static class MkIIGetThumbnailPatch {
+[HarmonyPatch]
+internal static class MkIIPrefabPatches {
+	/// <summary>Supplies painted inventory thumbnails for spawned MkII spray guns.</summary>
 	[HarmonyPostfix]
-	private static void Postfix(Thing __instance, ref Sprite __result) {
-		if (__instance == null
+	[HarmonyPatch(typeof(Thing), nameof(Thing.GetThumbnail), new Type[0])]
+	private static void GetThumbnailInstancePostfix(Thing __instance, ref Sprite __result) {
+		if (PrefabRegistryHelper.IsHeadless
+			|| __instance == null
 			|| __instance.PrefabHash != MkIIPrefabFactory.PrefabHash
 			|| __instance.CustomColor == null
 			|| !__instance.CustomColor.IsSet) {
@@ -228,16 +190,15 @@ internal static class MkIIGetThumbnailPatch {
 			__result = MkIIPrefabFactory.GetOrRenderPaintedThumbnail(__instance.CustomColor, colorIndex) ?? __result;
 		}
 	}
-}
 
-/// <summary>
-/// Supplies painted thumbnails for static prefab thumbnail lookups on the MkII spray gun.
-/// </summary>
-[HarmonyPatch(typeof(Thing), nameof(Thing.GetThumbnail), new[] { typeof(Thing), typeof(int) })]
-internal static class MkIIGetThumbnailStaticPatch {
+	/// <summary>Supplies painted thumbnails for static prefab thumbnail lookups on the MkII spray gun.</summary>
 	[HarmonyPostfix]
-	private static void Postfix(Thing prefab, int colorIndex, ref Sprite __result) {
-		if (prefab == null || prefab.PrefabHash != MkIIPrefabFactory.PrefabHash || colorIndex < 0) {
+	[HarmonyPatch(typeof(Thing), nameof(Thing.GetThumbnail), typeof(Thing), typeof(int))]
+	private static void GetThumbnailStaticPostfix(Thing prefab, int colorIndex, ref Sprite __result) {
+		if (PrefabRegistryHelper.IsHeadless
+			|| prefab == null
+			|| prefab.PrefabHash != MkIIPrefabFactory.PrefabHash
+			|| colorIndex < 0) {
 			return;
 		}
 

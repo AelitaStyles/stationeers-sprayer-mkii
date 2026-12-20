@@ -2,16 +2,14 @@
 // SPDX-License-Identifier: MIT
 
 using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.Reflection;
+using System.Linq;
 using Assets.Scripts.GridSystem;
 using Assets.Scripts.Networks;
 using Assets.Scripts.Objects;
 using Assets.Scripts.Objects.Electrical;
 using Assets.Scripts.Objects.Pipes;
 using Networks;
-using UnityEngine;
 
 namespace SprayerMkII;
 
@@ -20,8 +18,7 @@ namespace SprayerMkII;
 /// LibConstruct/modded networks) and assigns each segment a stable stripe index.
 ///
 /// Ordering uses BFS hop distance from the clicked segment along grid/connection edges
-/// so stripe patterns flow evenly down straight runs and branches. Modded LibConstruct
-/// pseudo-networks are queried via cached reflection to avoid a hard assembly dependency.
+/// so stripe patterns flow evenly down straight runs and branches.
 /// </summary>
 internal static class NetworkPaintHelper {
 	/// <summary>
@@ -31,25 +28,12 @@ internal static class NetworkPaintHelper {
 		public readonly Thing Segment;
 		public readonly int PatternIndex;
 
+		/// <summary>Initialises a segment entry with its assigned stripe index.</summary>
 		public SegmentEntry(Thing segment, int patternIndex) {
 			Segment = segment;
 			PatternIndex = patternIndex;
 		}
 	}
-
-	private sealed class PseudoNetworkInfo {
-		public readonly PropertyInfo NetworkProp;
-		public readonly PropertyInfo ConnectionsProp;
-		public PropertyInfo MembersProp;
-
-		public PseudoNetworkInfo(PropertyInfo networkProp, PropertyInfo connectionsProp) {
-			NetworkProp = networkProp;
-			ConnectionsProp = connectionsProp;
-		}
-	}
-
-	private const string PseudoNetworkInterfaceName = "LibConstruct.IPseudoNetworkMember`1";
-	private static readonly Dictionary<Type, PseudoNetworkInfo> PseudoNetworkCache = new();
 
 	/// <summary>
 	/// Collects all paintable segments belonging to <paramref name="startThing"/>'s network,
@@ -57,77 +41,130 @@ internal static class NetworkPaintHelper {
 	/// </summary>
 	internal static bool TryGetNetworkSegments(Thing startThing, out List<SegmentEntry> ordered) {
 		ordered = null;
+		if (startThing == null) {
+			return false;
+		}
 
 		if (startThing is Pipe startPipe) {
-			// Vents, radiators, and standalone tanks also inherit from Pipe;
-			// limit pipe network painting to pipes and inline tanks.
-			if (!IsNetworkPipeSegment(startPipe) || startPipe.StructureNetwork == null) {
-				return false;
-			}
-
-			var members = CollectFromStructureNetwork<Pipe>(startPipe.StructureNetwork, IsNetworkPipeSegment);
-			ordered = OrderNetwork(
-				startPipe,
-				members,
-				node => GetSmallCellNeighbors(node, n => n.StructureNetwork == startPipe.StructureNetwork && IsPaintable(n)),
-				IsNetworkPipeSegment
-			);
-			return ordered.Count > 0;
+			return TryGetPipeSegments(startPipe, out ordered);
 		}
-
-		if (startThing is Cable startCable && startCable.CableNetwork != null) {
-			var members = new List<Cable>();
-			if (startCable.CableNetwork.CableList != null) {
-				foreach (var cable in startCable.CableNetwork.CableList) {
-					if (IsPaintable(cable)) {
-						members.Add(cable);
-					}
-				}
-			}
-
-			ordered = OrderNetwork(
-				startCable,
-				members,
-				node => GetSmallCellNeighbors(node, n => n.CableNetwork == startCable.CableNetwork && IsPaintable(n))
-			);
-			return ordered.Count > 0;
+		if (startThing is Cable startCable) {
+			return TryGetCableSegments(startCable, out ordered);
 		}
-
-		if (startThing is Chute startChute && startChute.StructureNetwork != null) {
-			var members = CollectFromStructureNetwork<Chute>(startChute.StructureNetwork);
-			ordered = OrderNetwork(
-				startChute,
-				members,
-				node => GetSmallCellNeighbors(node, n => n.StructureNetwork == startChute.StructureNetwork && IsPaintable(n))
-			);
-			return ordered.Count > 0;
+		if (startThing is Chute startChute) {
+			return TryGetChuteSegments(startChute, out ordered);
 		}
-
-		// Optional mod support: non-device SmallGrid segments in a LibConstruct
-		// pseudo-network (such as ReVolt cable trays) or custom StructureNetwork.
 		if (startThing is SmallGrid startGrid && startThing is not Device) {
-			if (TryGetPseudoNetworkSegments(startGrid, out ordered)) {
-				return ordered.Count > 0;
-			}
-
-			if (startThing is INetworkedStructure netStruct && netStruct.StructureNetwork != null) {
-				var members = CollectFromStructureNetwork<SmallGrid>(netStruct.StructureNetwork, g => g is not Device);
-				ordered = OrderByConnections(startGrid, members, g => g.OpenEnds);
-				return ordered.Count > 0;
-			}
+			return TryGetCustomGridSegments(startGrid, out ordered);
 		}
 
 		return false;
 	}
 
-	private static bool IsNetworkPipeSegment(Pipe pipe) {
-		return pipe is Piping || pipe is InLineTank;
+	/// <summary>Returns <c>true</c> when <paramref name="thing"/> exists and supports standard custom-colour painting.</summary>
+	internal static bool IsPaintable(Thing thing) =>
+		thing != null && !thing.HasColorState && thing.PaintableMaterial != null;
+
+	/// <summary>
+	/// Orders all connected components using two-pass BFS: outward from the clicked segment for paint order,
+	/// and from a deterministic root for stable stripe indices across refills.
+	/// </summary>
+	internal static List<SegmentEntry> OrderNetwork<T>(
+		T startSegment,
+		List<T> allMembers,
+		Func<T, List<T>> getNeighbors,
+		Func<T, bool> shouldPaint = null
+	) where T : SmallGrid {
+		var result = new List<SegmentEntry>(Math.Max(allMembers.Count, 1));
+		var visited = new HashSet<T>();
+
+		if (IsPaintable(startSegment) && visited.Add(startSegment)) {
+			ProcessComponent(startSegment, visited, getNeighbors, shouldPaint, result);
+		}
+
+		// Include segments in the same network separated by an inline device.
+		foreach (var member in allMembers.Where(m => m != null && visited.Add(m))) {
+			ProcessComponent(member, visited, getNeighbors, shouldPaint, result);
+		}
+
+		return result;
 	}
 
-	private static bool IsPaintable(Thing thing) {
-		return thing != null && !thing.HasColorState && thing.PaintableMaterial != null;
+	/// <summary>Collects paintable pipe and inline tank segments from a pipe network.</summary>
+	private static bool TryGetPipeSegments(Pipe startPipe, out List<SegmentEntry> ordered) {
+		ordered = null;
+		// Vents, radiators, and standalone tanks also inherit from Pipe;
+		// limit pipe network painting to pipes and inline tanks.
+		if (!IsNetworkPipeSegment(startPipe) || startPipe.StructureNetwork == null) {
+			return false;
+		}
+
+		var members = CollectFromStructureNetwork<Pipe>(startPipe.StructureNetwork, IsNetworkPipeSegment);
+		ordered = OrderNetwork(
+			startPipe,
+			members,
+			node => GetSmallCellNeighbors(node, n => n.StructureNetwork == startPipe.StructureNetwork && IsPaintable(n)),
+			IsNetworkPipeSegment
+		);
+		return ordered.Count > 0;
 	}
 
+	/// <summary>Collects paintable cable segments from a cable network.</summary>
+	private static bool TryGetCableSegments(Cable startCable, out List<SegmentEntry> ordered) {
+		ordered = null;
+		if (startCable.CableNetwork == null) {
+			return false;
+		}
+
+		var members = new List<Cable>();
+		if (startCable.CableNetwork.CableList != null) {
+			members.AddRange(startCable.CableNetwork.CableList.Where(IsPaintable));
+		}
+
+		ordered = OrderNetwork(
+			startCable,
+			members,
+			node => GetSmallCellNeighbors(node, n => n.CableNetwork == startCable.CableNetwork && IsPaintable(n))
+		);
+		return ordered.Count > 0;
+	}
+
+	/// <summary>Collects paintable chute segments from a chute network.</summary>
+	private static bool TryGetChuteSegments(Chute startChute, out List<SegmentEntry> ordered) {
+		ordered = null;
+		if (startChute.StructureNetwork == null) {
+			return false;
+		}
+
+		var members = CollectFromStructureNetwork<Chute>(startChute.StructureNetwork);
+		ordered = OrderNetwork(
+			startChute,
+			members,
+			node => GetSmallCellNeighbors(node, n => n.StructureNetwork == startChute.StructureNetwork && IsPaintable(n))
+		);
+		return ordered.Count > 0;
+	}
+
+	/// <summary>Collects paintable segments from optional LibConstruct pseudo-networks or custom structure networks.</summary>
+	private static bool TryGetCustomGridSegments(SmallGrid startGrid, out List<SegmentEntry> ordered) {
+		if (PseudoNetworkHelper.TryGetPseudoNetworkSegments(startGrid, out ordered)) {
+			return ordered.Count > 0;
+		}
+
+		if (startGrid is INetworkedStructure netStruct && netStruct.StructureNetwork != null) {
+			var members = CollectFromStructureNetwork<SmallGrid>(netStruct.StructureNetwork, g => g is not Device);
+			ordered = PseudoNetworkHelper.OrderByConnections(startGrid, members, g => g.OpenEnds);
+			return ordered.Count > 0;
+		}
+
+		ordered = null;
+		return false;
+	}
+
+	/// <summary>Returns <c>true</c> for straight/curved pipes and inline tanks, excluding vents, radiators, and tanks.</summary>
+	private static bool IsNetworkPipeSegment(Pipe pipe) => pipe is Piping || pipe is InLineTank;
+
+	/// <summary>Collects all paintable members of type <typeparamref name="T"/> from a <see cref="StructureNetwork"/>.</summary>
 	private static List<T> CollectFromStructureNetwork<T>(StructureNetwork network, Func<T, bool> filter = null)
 		where T : SmallGrid {
 		var list = new List<T>();
@@ -144,214 +181,43 @@ internal static class NetworkPaintHelper {
 		return list;
 	}
 
-	private static bool TryGetPseudoNetworkSegments(SmallGrid startGrid, out List<SegmentEntry> ordered) {
-		ordered = null;
-
-		var info = GetPseudoNetworkInfo(startGrid.GetType());
-		var network = info?.NetworkProp.GetValue(startGrid);
-		if (network == null) {
-			return false;
-		}
-
-		info.MembersProp ??= network.GetType().GetProperty("Members", BindingFlags.Public | BindingFlags.Instance);
-		if (info.MembersProp?.GetValue(network) is not IEnumerable rawMembers) {
-			return false;
-		}
-
-		var members = new List<SmallGrid>();
-		var seen = new HashSet<SmallGrid>();
-		foreach (var item in rawMembers) {
-			if (item is SmallGrid grid && grid is not Device && IsPaintable(grid) && seen.Add(grid)) {
-				members.Add(grid);
-			}
-		}
-
-		if (members.Count == 0) {
-			return false;
-		}
-
-		ordered = OrderByConnections(startGrid, members, grid => {
-			var gridInfo = GetPseudoNetworkInfo(grid.GetType()) ?? info;
-			var connProp = gridInfo.ConnectionsProp;
-			if (connProp?.DeclaringType?.IsInstanceOfType(grid) == true
-				&& connProp.GetValue(grid) is IEnumerable<Connection> conns) {
-				return conns;
-			}
-
-			return grid.OpenEnds;
-		});
-		return true;
-	}
-
-	private static PseudoNetworkInfo GetPseudoNetworkInfo(Type type) {
-		if (PseudoNetworkCache.TryGetValue(type, out var cached)) {
-			return cached;
-		}
-
-		PseudoNetworkInfo found = null;
-		foreach (var iface in type.GetInterfaces()) {
-			if (iface.IsGenericType && iface.GetGenericTypeDefinition().FullName == PseudoNetworkInterfaceName) {
-				var netProp = iface.GetProperty("Network", BindingFlags.Public | BindingFlags.Instance);
-				var connProp = iface.GetProperty("Connections", BindingFlags.Public | BindingFlags.Instance);
-				if (netProp != null) {
-					found = new PseudoNetworkInfo(netProp, connProp);
-					break;
-				}
-			}
-		}
-
-		PseudoNetworkCache[type] = found;
-		return found;
-	}
-
+	/// <summary>Finds adjacent <see cref="SmallCell"/> neighbours connected to <paramref name="current"/>'s open ends.</summary>
 	private static List<T> GetSmallCellNeighbors<T>(T current, Func<T, bool> canTraverse) where T : SmallGrid {
 		var neighbors = new List<T>(4);
 		if (current.OpenEnds == null) {
 			return neighbors;
 		}
 
-		foreach (var end in current.OpenEnds) {
-			if (end == null) {
-				continue;
-			}
-
+		foreach (var end in current.OpenEnds.Where(e => e != null)) {
 			end.Initialize();
-			TryAddCellNeighbor(end.FacingGrid);
+			TryAddCellNeighbor(current, end, end.FacingGrid, canTraverse, neighbors);
 			if (end.LocalGrid != end.FacingGrid) {
-				TryAddCellNeighbor(end.LocalGrid);
-			}
-
-			void TryAddCellNeighbor(Grid3 grid) {
-				var neighbor = SmallCell.Get<T>(grid);
-				if (neighbor != null
-					&& neighbor != current
-					&& neighbor.IsConnected(end)
-					&& canTraverse(neighbor)
-					&& !neighbors.Contains(neighbor)) {
-					neighbors.Add(neighbor);
-				}
+				TryAddCellNeighbor(current, end, end.LocalGrid, canTraverse, neighbors);
 			}
 		}
 
 		return neighbors;
 	}
 
-	private static List<SegmentEntry> OrderByConnections(
-		SmallGrid startGrid,
-		List<SmallGrid> allMembers,
-		Func<SmallGrid, IEnumerable<Connection>> getConnections
-	) {
-		var connsByMember = new Dictionary<SmallGrid, List<Connection>>(allMembers.Count);
-		var membersByGrid = new Dictionary<Grid3, List<SmallGrid>>();
-
-		foreach (var member in allMembers) {
-			var conns = new List<Connection>();
-			var raw = getConnections(member);
-			if (raw != null) {
-				foreach (var conn in raw) {
-					if (conn == null) {
-						continue;
-					}
-
-					conn.Initialize();
-					conns.Add(conn);
-					IndexAtGrid(conn.LocalGrid, member);
-				}
-			}
-
-			if (conns.Count == 0 && member.SmallCell != null) {
-				IndexAtGrid(member.SmallCell.SmallGrid, member);
-			}
-
-			connsByMember[member] = conns;
-		}
-
-		return OrderNetwork(startGrid, allMembers, current => {
-			var neighbors = new List<SmallGrid>(4);
-			if (!connsByMember.TryGetValue(current, out var conns)) {
-				return neighbors;
-			}
-
-			foreach (var end in conns) {
-				CollectLinkedAt(end.FacingGrid);
-				if (end.LocalGrid != end.FacingGrid) {
-					CollectLinkedAt(end.LocalGrid);
-				}
-
-				void CollectLinkedAt(Grid3 targetGrid) {
-					if (!membersByGrid.TryGetValue(targetGrid, out var candidates)) {
-						return;
-					}
-
-					foreach (var candidate in candidates) {
-						if (candidate == current || neighbors.Contains(candidate)) {
-							continue;
-						}
-
-						if (IsLinked(end, candidate)) {
-							neighbors.Add(candidate);
-						}
-					}
-				}
-			}
-
-			return neighbors;
-		});
-
-		void IndexAtGrid(Grid3 grid, SmallGrid member) {
-			if (!membersByGrid.TryGetValue(grid, out var list)) {
-				list = new List<SmallGrid>(2);
-				membersByGrid[grid] = list;
-			}
-
-			if (!list.Contains(member)) {
-				list.Add(member);
-			}
-		}
-
-		bool IsLinked(Connection end, SmallGrid candidate) {
-			if (candidate.IsConnected(end)) {
-				return true;
-			}
-
-			if (connsByMember.TryGetValue(candidate, out var otherConns)) {
-				foreach (var other in otherConns) {
-					if (other.LocalGrid == end.FacingGrid && other.FacingGrid == end.LocalGrid) {
-						return true;
-					}
-				}
-			}
-
-			return false;
-		}
-	}
-
-	// Two-pass BFS per connected component:
-	// 1. Traverse from the clicked segment so painting radiates outward if a can runs dry.
-	// 2. Traverse from a deterministic endpoint to assign stripe indices, keeping patterns consistent across refills.
-	private static List<SegmentEntry> OrderNetwork<T>(
-		T startSegment,
-		List<T> allMembers,
-		Func<T, List<T>> getNeighbors,
-		Func<T, bool> shouldPaint = null
+	/// <summary>Appends a connected traversable <see cref="SmallCell"/> neighbour at <paramref name="grid"/> if not yet listed.</summary>
+	private static void TryAddCellNeighbor<T>(
+		T current,
+		Connection end,
+		Grid3 grid,
+		Func<T, bool> canTraverse,
+		List<T> neighbors
 	) where T : SmallGrid {
-		var result = new List<SegmentEntry>(Math.Max(allMembers.Count, 1));
-		var visited = new HashSet<T>();
-
-		if (IsPaintable(startSegment) && visited.Add(startSegment)) {
-			ProcessComponent(startSegment, visited, getNeighbors, shouldPaint, result);
+		var neighbor = SmallCell.Get<T>(grid);
+		if (neighbor != null
+			&& neighbor != current
+			&& neighbor.IsConnected(end)
+			&& canTraverse(neighbor)
+			&& !neighbors.Contains(neighbor)) {
+			neighbors.Add(neighbor);
 		}
-
-		// Include segments in the same network separated by an inline device.
-		foreach (var member in allMembers) {
-			if (member != null && visited.Add(member)) {
-				ProcessComponent(member, visited, getNeighbors, shouldPaint, result);
-			}
-		}
-
-		return result;
 	}
 
+	/// <summary>Delegates one connected component to <see cref="NetworkOrderingLogic.ProcessComponent{T}"/>.</summary>
 	private static void ProcessComponent<T>(
 		T seed,
 		HashSet<T> visited,
@@ -369,6 +235,7 @@ internal static class NetworkPaintHelper {
 		);
 	}
 
+	/// <summary>Compares two <see cref="Thing"/> instances by rounded world position, tie-breaking by <c>ReferenceId</c>.</summary>
 	private static int ComparePosition(Thing a, Thing b) {
 		var pa = a.Position;
 		var pb = b.Position;

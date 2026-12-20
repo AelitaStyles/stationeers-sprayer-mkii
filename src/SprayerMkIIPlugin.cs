@@ -9,7 +9,6 @@ using BepInEx.Logging;
 using HarmonyLib;
 using LaunchPadBooster;
 using Stationeers.ModKit;
-using Stationeers.PrefabKit;
 using StationeersMods.Interface;
 using UnityEngine;
 
@@ -23,14 +22,20 @@ namespace SprayerMkII;
 [StationeersMod(PluginGuid, PluginName, PluginVersion)]
 [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
 public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
+	/// <summary>Unique BepInEx / LaunchPad plugin GUID.</summary>
 	public const string PluginGuid = ThisAssembly.ModInfo.AssemblyGuid;
+
+	/// <summary>Human-readable mod name.</summary>
 	public const string PluginName = ThisAssembly.ModInfo.AssemblyName;
+
+	/// <summary>Semantic version string stamped from git tags.</summary>
 	public const string PluginVersion = ThisAssembly.ModInfo.Version;
+
+	/// <summary>Full git-describe version string including commit hash and dirty state.</summary>
 	public const string PluginVersionGit = ThisAssembly.ModInfo.VersionGit;
-	public static readonly string PluginBuildTime =
-		ThingLifetime.ParseBuildTime(ThisAssembly.ModInfo.BuiltTime)
-			.ToLocalTime()
-			.ToString("o", CultureInfo.InvariantCulture);
+
+	/// <summary>ISO-8601 local build timestamp.</summary>
+	public static readonly string PluginBuildTime = ThingLifetime.FormatLocalBuildTime(ThisAssembly.ModInfo.BuiltTime);
 
 	internal static ManualLogSource Log { get; private set; }
 	internal static Mod BoosterMod { get; private set; }
@@ -43,23 +48,26 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 	private Harmony _harmony;
 
 	/// <summary>Returns the configured paint can capacity multiplier clamped to 1..100.</summary>
-	internal static float GetSanitizedCanCapacityMultiplier() =>
-		SanitizeFloat(PaintCanCapacityMultiplier?.Value ?? 5f, 1f, 100f, 5f);
+	internal static float GetSanitisedCanCapacityMultiplier() =>
+		SanitiseFloat(PaintCanCapacityMultiplier?.Value ?? 5f, 1f, 100f, 5f);
 
 	/// <summary>Returns the configured Spray Gun efficiency multiplier clamped to 1..32.</summary>
-	internal static float GetSanitizedSprayGunEfficiency(float fallback = 6f) =>
-		SanitizeFloat(SprayGunEfficiency?.Value ?? fallback, 1f, 32f, fallback);
+	internal static float GetSanitisedSprayGunEfficiency(float fallback = 6f) =>
+		SanitiseFloat(SprayGunEfficiency?.Value ?? fallback, 1f, 32f, fallback);
 
 	/// <summary>Returns the configured single-segment modifier key, falling back to LeftShift if invalid.</summary>
-	internal static KeyCode GetSanitizedSinglePaintKey() {
+	internal static KeyCode GetSanitisedSinglePaintKey() {
 		var key = SinglePaintModifierKey?.Value ?? KeyCode.LeftShift;
 		return Enum.IsDefined(typeof(KeyCode), key) ? key : KeyCode.LeftShift;
 	}
 
 	/// <summary>Clamps <paramref name="value"/> to [<paramref name="min"/>, <paramref name="max"/>], replacing NaN/Infinity with <paramref name="fallback"/>.</summary>
-	internal static float SanitizeFloat(float value, float min, float max, float fallback) =>
+	internal static float SanitiseFloat(float value, float min, float max, float fallback) =>
 		ThingLifetime.SanitizeFloat(value, fallback, min, max);
 
+	/// <summary>
+	/// Binds and sanitises configuration, registers multiplayer sync and lifecycle hooks, and applies Harmony patches.
+	/// </summary>
 	private void Awake() {
 		Log = Logger;
 
@@ -103,11 +111,11 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 			);
 
 			// Clamp out-of-range or NaN values if the config file was edited manually.
-			var cleanCap = GetSanitizedCanCapacityMultiplier();
+			var cleanCap = GetSanitisedCanCapacityMultiplier();
 			if (!Mathf.Approximately(PaintCanCapacityMultiplier.Value, cleanCap) || float.IsNaN(PaintCanCapacityMultiplier.Value)) {
 				PaintCanCapacityMultiplier.Value = cleanCap;
 			}
-			var cleanEff = GetSanitizedSprayGunEfficiency();
+			var cleanEff = GetSanitisedSprayGunEfficiency();
 			if (!Mathf.Approximately(SprayGunEfficiency.Value, cleanEff) || float.IsNaN(SprayGunEfficiency.Value)) {
 				SprayGunEfficiency.Value = cleanEff;
 			}
@@ -118,22 +126,7 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 			BoosterMod = new Mod(PluginGuid, PluginVersion);
 			MultiplayerSync.Register(BoosterMod);
 
-			Lifecycle.Clear();
-			Lifecycle.OnClearWorld(MultiplayerSync.ClearServerOverrides);
-			Lifecycle.OnClearWorld(SprayPatches.Reset);
-			Lifecycle.OnClearPrefabs(PrefabCloneHelper.Reset);
-			Lifecycle.OnClearPrefabs(MkIIPrefabFactory.Reset);
-			Lifecycle.OnClearPrefabs(MkIIModelBuilder.Reset);
-			Lifecycle.OnClearPrefabs(PrefabPatches.Reset);
-			Lifecycle.OnClearPrefabs(MultiplayerSync.ClearServerOverrides);
-			Lifecycle.OnShutdown(SprayPatches.Reset);
-			Lifecycle.OnShutdown(PrefabCloneHelper.Reset);
-			Lifecycle.OnShutdown(PrefabLocalization.Reset);
-			Lifecycle.OnShutdown(MkIIModelBuilder.Shutdown);
-			Lifecycle.OnShutdown(MkIIRegistration.Dispose);
-			Lifecycle.OnShutdown(SprayerMkIIApi.Shutdown);
-
-			MkIIRegistration.Initialize();
+			SprayerMkIILifecycle.Register(Lifecycle);
 
 			Logger.LogInfo($"[{PluginName}] Loaded {PluginVersionGit} (built {PluginBuildTime})");
 
@@ -145,10 +138,14 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 		}
 	}
 
+	/// <summary>Ticks the continuous spray hiss audio loop while local network painting is active.</summary>
 	private void Update() {
-		SprayPatches.TickSprayAudio();
+		if (_harmony != null) {
+			SprayPatches.TickSprayAudio();
+		}
 	}
 
+	/// <summary>Runs shutdown cleanup and removes all Harmony patches when the plugin unloads.</summary>
 	private void OnDestroy() {
 		Lifecycle.RunShutdown(ex => Log?.LogError($"[{PluginName}] Shutdown callback failed: {ex}"));
 		Lifecycle.Clear();

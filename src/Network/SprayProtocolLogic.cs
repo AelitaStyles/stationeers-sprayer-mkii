@@ -31,21 +31,31 @@ internal static class SprayProtocolLogic {
 			if (parsed.Count >= MaxStripePatternLength) {
 				break;
 			}
-			switch (ch) {
-				case 'P':
-				case 'p':
-				case '1':
-					parsed.Add(false);
-					break;
-				case 'S':
-				case 's':
-				case '2':
-					parsed.Add(true);
-					break;
+			if (TryParseStripeToken(ch, out var isSecondary)) {
+				parsed.Add(isSecondary);
 			}
 		}
 
 		return parsed.Count > 0 ? parsed.ToArray() : DefaultStripePattern;
+	}
+
+	/// <summary>Parses a single stripe pattern character into primary (<c>false</c>) or secondary (<c>true</c>).</summary>
+	private static bool TryParseStripeToken(char ch, out bool isSecondary) {
+		switch (ch) {
+			case 'P':
+			case 'p':
+			case '1':
+				isSecondary = false;
+				return true;
+			case 'S':
+			case 's':
+			case '2':
+				isSecondary = true;
+				return true;
+			default:
+				isSecondary = false;
+				return false;
+		}
 	}
 
 	/// <summary>

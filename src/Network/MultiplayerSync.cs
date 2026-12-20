@@ -28,12 +28,15 @@ internal static class MultiplayerSync {
 		mod.Networking.JoinPrefixSerializer = new JoinConfigSerializer();
 	}
 
+	/// <summary>Serialises server-authoritative capacity and efficiency multipliers in the LaunchPadBooster join prefix.</summary>
 	private sealed class JoinConfigSerializer : IJoinPrefixSerializer {
+		/// <summary>Writes the host's sanitised paint can capacity and Spray Gun efficiency multipliers.</summary>
 		public void SerializeJoinPrefix(RocketBinaryWriter writer) {
-			writer.WriteSingle(SprayerMkIIPlugin.GetSanitizedCanCapacityMultiplier());
-			writer.WriteSingle(SprayerMkIIPlugin.GetSanitizedSprayGunEfficiency());
+			writer.WriteSingle(SprayerMkIIPlugin.GetSanitisedCanCapacityMultiplier());
+			writer.WriteSingle(SprayerMkIIPlugin.GetSanitisedSprayGunEfficiency());
 		}
 
+		/// <summary>Reads and applies the host's capacity and efficiency overrides on joining clients.</summary>
 		public void DeserializeJoinPrefix(RocketBinaryReader reader) {
 			var capacityMultiplier = reader.ReadSingle();
 			var sprayGunEfficiency = reader.ReadSingle();
@@ -48,6 +51,7 @@ internal static class MultiplayerSync {
 		public readonly bool SingleSegment;
 		public readonly bool[] StripePattern;
 
+		/// <summary>Initialises a decoded remote spray options payload.</summary>
 		public SprayAttackOptions(bool singleSegment, bool[] stripePattern) {
 			SingleSegment = singleSegment;
 			StripePattern = stripePattern;
@@ -72,7 +76,7 @@ internal static class MultiplayerSync {
 			return _serverCanCapacityMultiplier.Value;
 		}
 
-		return SprayerMkIIPlugin.GetSanitizedCanCapacityMultiplier();
+		return SprayerMkIIPlugin.GetSanitisedCanCapacityMultiplier();
 	}
 
 	/// <summary>
@@ -83,15 +87,15 @@ internal static class MultiplayerSync {
 			return _serverSprayGunEfficiency.Value;
 		}
 
-		return SprayerMkIIPlugin.GetSanitizedSprayGunEfficiency(fallback);
+		return SprayerMkIIPlugin.GetSanitisedSprayGunEfficiency(fallback);
 	}
 
 	/// <summary>
 	/// Applies sanitised server-authoritative multipliers received on join and refreshes prefabs.
 	/// </summary>
 	internal static void ApplyServerOverrides(float canCapacityMultiplier, float sprayGunEfficiency) {
-		_serverCanCapacityMultiplier = SprayerMkIIPlugin.SanitizeFloat(canCapacityMultiplier, 1f, 100f, 5f);
-		_serverSprayGunEfficiency = SprayerMkIIPlugin.SanitizeFloat(sprayGunEfficiency, 1f, 32f, 6f);
+		_serverCanCapacityMultiplier = SprayerMkIIPlugin.SanitiseFloat(canCapacityMultiplier, 1f, 100f, 5f);
+		_serverSprayGunEfficiency = SprayerMkIIPlugin.SanitiseFloat(sprayGunEfficiency, 1f, 32f, 6f);
 		PrefabPatches.RefreshSprayCans();
 		PrefabPatches.RefreshSprayGuns();
 	}
@@ -139,14 +143,14 @@ internal static class MultiplayerSync {
 	/// Appends spray modifier flags and stripe pattern bytes to an outgoing <see cref="AttackWithMessage"/>.
 	/// </summary>
 	internal static void WriteSprayAttackOptions(AttackWithMessage message, RocketBinaryWriter writer) {
-		var parent = Thing.Find(message.AttackParentId);
-		var activeSlot = parent?.Slots != null
+		var activeSlot = Stationeers.ModKit.ThingLifetime.TryFindAlive(message.AttackParentId, out Thing parent)
+			&& parent.Slots != null
 			&& message.ActiveHandSlotId >= 0
 			&& message.ActiveHandSlotId < parent.Slots.Count
 			? parent.Slots[message.ActiveHandSlotId]
 			: null;
 
-		if (activeSlot?.Get() is not SprayGun) {
+		if (activeSlot?.Get() is not SprayGun gun || gun == null) {
 			writer.WriteByte(0);
 			return;
 		}
@@ -183,42 +187,45 @@ internal static class MultiplayerSync {
 }
 
 /// <summary>
-/// Appends spray options to outgoing <see cref="AttackWithMessage"/> packets.
+/// Serialises, deserialises, and scopes per-attack spray options on <see cref="AttackWithMessage"/>.
 /// </summary>
-[HarmonyPatch(typeof(AttackWithMessage), nameof(AttackWithMessage.Serialize))]
-internal static class AttackWithMessageSerializePatch {
+[HarmonyPatch]
+internal static class AttackWithMessagePatches {
+	/// <summary>Appends spray options to outgoing <see cref="AttackWithMessage"/> packets.</summary>
 	[HarmonyPostfix]
-	private static void Postfix(AttackWithMessage __instance, RocketBinaryWriter writer) {
+	[HarmonyPatch(typeof(AttackWithMessage), nameof(AttackWithMessage.Serialize))]
+	private static void SerializePostfix(AttackWithMessage __instance, RocketBinaryWriter writer) {
 		MultiplayerSync.WriteSprayAttackOptions(__instance, writer);
 	}
-}
 
-/// <summary>
-/// Reads trailing spray options from incoming <see cref="AttackWithMessage"/> packets.
-/// </summary>
-[HarmonyPatch(typeof(AttackWithMessage), nameof(AttackWithMessage.Deserialize))]
-internal static class AttackWithMessageDeserializePatch {
+	/// <summary>Reads trailing spray options from incoming <see cref="AttackWithMessage"/> packets.</summary>
 	[HarmonyPostfix]
-	private static void Postfix(AttackWithMessage __instance, RocketBinaryReader reader) {
+	[HarmonyPatch(typeof(AttackWithMessage), nameof(AttackWithMessage.Deserialize))]
+	private static void DeserializePostfix(AttackWithMessage __instance, RocketBinaryReader reader) {
 		MultiplayerSync.ReadSprayAttackOptions(__instance, reader);
 	}
-}
 
-/// <summary>
-/// Scopes decoded remote spray options for the duration of <see cref="AttackWithMessage.Process"/>.
-/// </summary>
-[HarmonyPatch(typeof(AttackWithMessage), nameof(AttackWithMessage.Process))]
-internal static class AttackWithMessageProcessPatch {
+	/// <summary>Pushes decoded remote spray options onto the active scope before <see cref="AttackWithMessage.Process"/>.</summary>
 	[HarmonyPrefix]
-	private static void Prefix(AttackWithMessage __instance) {
+	[HarmonyPatch(typeof(AttackWithMessage), nameof(AttackWithMessage.Process))]
+	private static void ProcessPrefix(
+		AttackWithMessage __instance,
+		out MultiplayerSync.SprayAttackOptions __state
+	) {
+		__state = MultiplayerSync.CurrentRemoteSprayOptions;
 		MultiplayerSync.CurrentRemoteSprayOptions = MultiplayerSync.TryGetOptions(__instance, out var options)
 			? options
 			: null;
 	}
 
+	/// <summary>Restores the previous spray options scope after <see cref="AttackWithMessage.Process"/> completes or throws.</summary>
 	[HarmonyFinalizer]
-	private static Exception Finalizer(Exception __exception) {
-		MultiplayerSync.CurrentRemoteSprayOptions = null;
+	[HarmonyPatch(typeof(AttackWithMessage), nameof(AttackWithMessage.Process))]
+	private static Exception ProcessFinalizer(
+		Exception __exception,
+		MultiplayerSync.SprayAttackOptions __state
+	) {
+		MultiplayerSync.CurrentRemoteSprayOptions = __state;
 		return __exception;
 	}
 }

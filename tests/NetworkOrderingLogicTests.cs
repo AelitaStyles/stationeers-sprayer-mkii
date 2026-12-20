@@ -23,6 +23,8 @@ public sealed class NetworkOrderingLogicTests {
 			ReferenceId = referenceId;
 			Paintable = paintable;
 		}
+
+		public override string ToString() => Name;
 	}
 
 	private static int CompareNodes(FakeNode a, FakeNode b) =>

@@ -34,7 +34,7 @@ dotnet build -c Release
 ./build.sh
 ```
 
-`Assets/sprayermkii.assets`, `Assets/Build/`, `Assets/Raw/`, and `Assets/Source/` are derived from vanilla meshes and gitignored. Pack `Assets/Build/` with `./build.sh --assets`. Without the bundle, Spray Gun MkII falls back to the vanilla mesh with twin slots.
+`Assets/Build/`, `Assets/Raw/`, and `Assets/Source/` are derived from vanilla meshes and gitignored. Convert `Assets/Source/` into `Assets/Build/` (`.glb.gz`/`.dds.gz`) with `./build.sh --assets`; built assets auto-embed into the DLL and load via `EmbeddedAssetPack`. Without them, Spray Gun MkII falls back to the vanilla mesh with twin slots.
 
 ## Cross-Mod API
 

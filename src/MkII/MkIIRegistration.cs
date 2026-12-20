@@ -20,23 +20,8 @@ internal static class MkIIRegistration {
 		"Holds two {SLOT:SprayCan} cans side by side for striped network painting.";
 
 	/// <summary>
-	/// Subscribes to language changes and registers initial MkII display strings.
-	/// </summary>
-	internal static void Initialize() {
-		Localization.OnLanguageChanged -= RegisterLocalization;
-		Localization.OnLanguageChanged += RegisterLocalization;
-		RegisterLocalization();
-	}
-
-	/// <summary>
-	/// Unsubscribes from language change events on plugin shutdown.
-	/// </summary>
-	internal static void Dispose() {
-		Localization.OnLanguageChanged -= RegisterLocalization;
-	}
-
-	/// <summary>
 	/// Registers the MkII display name, description, and primary/secondary slot labels.
+	/// <see cref="PrefabLocalization"/> automatically reapplies these on XML language reloads.
 	/// </summary>
 	internal static void RegisterLocalization() {
 		PrefabLocalization.RegisterThing(MkIIPrefabFactory.PrefabHash, DisplayName, Description);
@@ -79,6 +64,7 @@ internal static class MkIIRegistration {
 /// </summary>
 [HarmonyPatch(typeof(WorldManager), nameof(WorldManager.AfterLoadDataFiles))]
 internal static class WorldManagerAfterLoadDataFilesPatch {
+	/// <summary>Ensures the MkII prefab, localisation, and Tool Manufactory recipe are registered after data load.</summary>
 	[HarmonyPrefix]
 	private static void Prefix() {
 		try {

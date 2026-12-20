@@ -46,6 +46,10 @@ public static class SprayerMkIIApi {
 		primaryCan = null;
 		secondaryCan = null;
 
+		if (sourceItem == null) {
+			return false;
+		}
+
 		if (sourceItem is SprayGun gun) {
 			primaryCan = gun.SprayCan;
 			var secondary = gun.GetSecondarySprayCan();

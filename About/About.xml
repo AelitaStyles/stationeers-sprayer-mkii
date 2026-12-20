@@ -6,7 +6,7 @@
 	<ModID />
 	<Name>Sprayer MkII</Name>
 	<Author>Snowy</Author>
-	<Version>1.1.0</Version>
+	<Version>1.2.0</Version>
 	<Description>[h1]Sprayer MkII[/h1]
 
 		Whole-network Spray Gun painting for pipes, cables, and chutes, plus a dual-can Spray Gun MkII.
@@ -32,6 +32,11 @@
 		[b]AI Disclosure:[/b] Designed and tested by me with human-made assets; AI is only used for C# coding assistance and every line is reviewed. If it breaks, yell at me and I'll fix it.
 	</Description>
 	<ChangeLog>
+		[h3]Version 1.2.0:[/h3]
+		[list]
+		[*]Minor backend changes
+		[/list]
+
 		[h3]Version 1.1.0:[/h3]
 		[list]
 		[*]Added support for modded spray cans (such as Signage phosphor spray cans) in both single and dual-can spraying
