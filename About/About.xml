@@ -6,7 +6,7 @@
 	<ModID />
 	<Name>Sprayer MkII</Name>
 	<Author>Snowy</Author>
-	<Version>1.2.0</Version>
+	<Version>1.3.0</Version>
 	<Description>[h1]Sprayer MkII[/h1]
 
 		Whole-network Spray Gun painting for pipes, cables, and chutes, plus a dual-can Spray Gun MkII.
@@ -14,6 +14,7 @@
 		[h2]Features[/h2]
 		[list]
 		[*][b]Whole-Network Painting:[/b] Paints the entire connected pipe (including inline tanks), cable, or chute network in one go. Standalone tanks and attached devices stay untouched. Hold Shift for one segment.
+		[*][b]Door Painting:[/b] Paint the front and back of doors and hatches independently. With two cans in Spray Gun MkII, primary paints the frame and secondary paints the door.
 		[*][b]Spray Gun MkII:[/b] Tier 2 Tool Manufactory. Holds two cans side by side to paint repeating stripes (default: two primary, one secondary). Body is paintable.
 		[*][b]Can Capacity &amp; Efficiency:[/b] Scales paint can capacity (default 5x, 100 hand sprays), fixes the vanilla Spray Gun double-efficiency bug, and makes efficiency configurable (default 6x, 600 sprays per can).
 		[*][b]Mod Support:[/b] Works with LibConstruct networks such as ReVolt cable trays.
@@ -32,6 +33,13 @@
 		[b]AI Disclosure:[/b] Designed and tested by me with human-made assets; AI is only used for C# coding assistance and every line is reviewed. If it breaks, yell at me and I'll fix it.
 	</Description>
 	<ChangeLog>
+		[h3]Version 1.3.0:[/h3]
+		[list]
+		[*]Paint the front and back of doors and hatches independently
+		[*]Dual-can Spray Gun MkII paints the door frame with the primary can and the door panel with the secondary can
+		[*]Supports vanilla, Delightful Diegetics, and Cozy Living doors
+		[/list]
+
 		[h3]Version 1.2.0:[/h3]
 		[list]
 		[*]Minor backend changes

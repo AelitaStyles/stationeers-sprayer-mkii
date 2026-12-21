@@ -26,6 +26,7 @@ internal static class MultiplayerSync {
 		mod.Networking.Required = true;
 		mod.Networking.VersionValidator = VersionValidators.SameMinor(mod);
 		mod.Networking.JoinPrefixSerializer = new JoinConfigSerializer();
+		Doors.DoorPaintNetwork.Register(mod);
 	}
 
 	/// <summary>Serialises server-authoritative capacity and efficiency multipliers in the LaunchPadBooster join prefix.</summary>
@@ -62,6 +63,12 @@ internal static class MultiplayerSync {
 
 	private static float? _serverCanCapacityMultiplier;
 	private static float? _serverSprayGunEfficiency;
+
+	/// <summary>
+	/// True while a remote <see cref="AttackWithMessage.Process"/> call is executing on the host,
+	/// preventing local host keyboard state from bleeding onto remote players' attacks.
+	/// </summary>
+	internal static bool IsProcessingRemoteAttack { get; set; }
 
 	/// <summary>
 	/// Spray options scoped to the <see cref="AttackWithMessage.Process"/> call currently executing on the host.
@@ -107,6 +114,7 @@ internal static class MultiplayerSync {
 		var hadOverrides = _serverCanCapacityMultiplier.HasValue || _serverSprayGunEfficiency.HasValue;
 		_serverCanCapacityMultiplier = null;
 		_serverSprayGunEfficiency = null;
+		IsProcessingRemoteAttack = false;
 		CurrentRemoteSprayOptions = null;
 
 		if (hadOverrides) {
@@ -150,7 +158,7 @@ internal static class MultiplayerSync {
 			? parent.Slots[message.ActiveHandSlotId]
 			: null;
 
-		if (activeSlot?.Get() is not SprayGun gun || gun == null) {
+		if (activeSlot?.Get() is not ISprayer) {
 			writer.WriteByte(0);
 			return;
 		}
@@ -205,14 +213,25 @@ internal static class AttackWithMessagePatches {
 		MultiplayerSync.ReadSprayAttackOptions(__instance, reader);
 	}
 
+	private sealed class RemoteAttackScope {
+		public readonly bool WasRemote;
+		public readonly MultiplayerSync.SprayAttackOptions PreviousOptions;
+
+		public RemoteAttackScope(bool wasRemote, MultiplayerSync.SprayAttackOptions previousOptions) {
+			WasRemote = wasRemote;
+			PreviousOptions = previousOptions;
+		}
+	}
+
 	/// <summary>Pushes decoded remote spray options onto the active scope before <see cref="AttackWithMessage.Process"/>.</summary>
 	[HarmonyPrefix]
 	[HarmonyPatch(typeof(AttackWithMessage), nameof(AttackWithMessage.Process))]
 	private static void ProcessPrefix(
 		AttackWithMessage __instance,
-		out MultiplayerSync.SprayAttackOptions __state
+		out RemoteAttackScope __state
 	) {
-		__state = MultiplayerSync.CurrentRemoteSprayOptions;
+		__state = new RemoteAttackScope(MultiplayerSync.IsProcessingRemoteAttack, MultiplayerSync.CurrentRemoteSprayOptions);
+		MultiplayerSync.IsProcessingRemoteAttack = true;
 		MultiplayerSync.CurrentRemoteSprayOptions = MultiplayerSync.TryGetOptions(__instance, out var options)
 			? options
 			: null;
@@ -223,9 +242,12 @@ internal static class AttackWithMessagePatches {
 	[HarmonyPatch(typeof(AttackWithMessage), nameof(AttackWithMessage.Process))]
 	private static Exception ProcessFinalizer(
 		Exception __exception,
-		MultiplayerSync.SprayAttackOptions __state
+		RemoteAttackScope __state
 	) {
-		MultiplayerSync.CurrentRemoteSprayOptions = __state;
+		if (__state != null) {
+			MultiplayerSync.IsProcessingRemoteAttack = __state.WasRemote;
+			MultiplayerSync.CurrentRemoteSprayOptions = __state.PreviousOptions;
+		}
 		return __exception;
 	}
 }

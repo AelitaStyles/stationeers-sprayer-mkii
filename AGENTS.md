@@ -26,12 +26,17 @@ Spray and Network Mechanics (src/Patches/, src/Network/NetworkPaintHelper.cs)
 
 Multiplayer Wire Format (src/Network/MultiplayerSync.cs)
 - LaunchPadBooster Mod registered in SprayerMkIIPlugin.Awake with Networking.Required = true, major.minor IVersionValidator, and IJoinPrefixSerializer writing 2 floats: CanCapacityMultiplier (1..100), SprayGunEfficiency (1..32). Server overrides apply only when NetworkManager.IsClient is true and clear on WorldManager.ClearWorld.
-- AttackWithMessage.Serialize / Deserialize append 1 byte flags (FlagHasSprayOptions 1<<0, FlagSingleSegment 1<<1); if FlagHasSprayOptions is set, also 1 byte len (1..16) + 1 ushort bitmask (bit i = secondary), scoped in AttackWithMessage.Process via ConditionalWeakTable and CurrentRemoteSprayOptions.
+- AttackWithMessage.Serialize / Deserialize append 1 byte flags (FlagHasSprayOptions 1<<0, FlagSingleSegment 1<<1); if FlagHasSprayOptions is set, also 1 byte len (1..16) + 1 ushort bitmask (bit i = secondary), scoped in AttackWithMessage.Process via ConditionalWeakTable, CurrentRemoteSprayOptions, and IsProcessingRemoteAttack.
 - Changing either wire layout breaks client/server version compatibility.
 
+Door Painting (src/Doors/)
+- `DoorPaintState` (pure C#, unit-tested) stores 4 channels (`FrontWallColor`, `FrontDoorColor`, `BackWallColor`, `BackDoorColor`; `-2` = follow vanilla, `-1` = unpainted), backed by `ThingStateStore<DoorPaintState>` (`SprayerMkII.DoorPaint:`) and synced via `DoorPaintSyncMessage` + `IJoinSuffixSerializer`.
+- `MeshPlaneSplitter` (`Stationeers.PrefabKit`) clips readable door paintable submeshes at the door's `Z = 0` plane into front/back submeshes. `DoorMeshAssetLoader` supplies embedded readable `.glb.gz` meshes under `Assets/Build/Doors/` only when a renderer's mesh has `isReadable == false`, preserving Delightful Diegetics and Cozy Living custom frames.
+- `DoorPaintVisuals` preserves `OriginalMaterials` across frame-mesh swaps, restores originals via `RestoreIfSplit` on reset to default, and skips ancestor hierarchies under `DiegeticDisplays`, `DoorLabel*`, and `DoorHazard*`.
+
 Cross-Mod API (src/Api/SprayerMkIIApi.cs)
-- Public static facade `SprayerMkII.SprayerMkIIApi` (ApiVersion = 1) using only BCL/Unity/game types for reflection or direct calls with zero hard dependency.
-- Exposes IsMkII, GetSecondarySprayCan, TryGetSprayCans, GetEffectiveEfficiency, TryConsumeSprayCan, and RegisterCanValidator/UnregisterCanValidator (checked by SprayPatches.DoNetworkSpray before network painting; cleared on plugin shutdown).
+- Public static facade `SprayerMkII.SprayerMkIIApi` (ApiVersion = 2) using only BCL/Unity/game types for reflection or direct calls with zero hard dependency.
+- Exposes IsMkII, GetSecondarySprayCan, TryGetSprayCans, GetEffectiveEfficiency, IsSinglePaintModifierHeld, GetSinglePaintModifierKey, TryConsumeSprayCan, and RegisterCanValidator/UnregisterCanValidator (checked by SprayPatches.DoNetworkSpray and DoorPaintPatches; cleared on plugin shutdown).
 
 Conventions
 - Tabs, file-scoped namespace SprayerMkII, MIT header on .cs files, British English in comments/UI, dotnet build -c Release (0 warnings, 0 errors).

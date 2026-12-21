@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using Assets.Scripts.Objects;
 using Assets.Scripts.Objects.Items;
+using Stationeers.PrefabKit;
 using UnityEngine;
 
 namespace SprayerMkII;
@@ -16,7 +17,7 @@ namespace SprayerMkII;
 /// </summary>
 public static class SprayerMkIIApi {
 	/// <summary>Monotonically increasing API version for reflection callers checking capability level.</summary>
-	public const int ApiVersion = 1;
+	public const int ApiVersion = 2;
 
 	/// <summary>Prefab name of the custom dual-can Spray Gun MkII.</summary>
 	public const string MkIIPrefabName = MkIIPrefabFactory.PrefabName;
@@ -73,6 +74,21 @@ public static class SprayerMkIIApi {
 	/// </summary>
 	public static float GetEffectiveEfficiency(SprayGun gun) =>
 		gun != null ? MultiplayerSync.GetEffectiveSprayGunEfficiency(gun.Efficiency) : 1f;
+
+	/// <summary>
+	/// Returns <c>true</c> when the spray modifier key (single-segment / frame-paint modifier)
+	/// is currently held locally, or was set on the active remote <c>AttackWithMessage</c> in multiplayer.
+	/// </summary>
+	public static bool IsSinglePaintModifierHeld() =>
+		MultiplayerSync.IsProcessingRemoteAttack
+			? MultiplayerSync.CurrentRemoteSprayOptions?.SingleSegment ?? false
+			: !PrefabRegistryHelper.IsHeadless && SprayInputHelper.IsSinglePaintModifierHeld();
+
+	/// <summary>
+	/// Returns the configured local spray modifier <see cref="KeyCode"/>.
+	/// </summary>
+	public static KeyCode GetSinglePaintModifierKey() =>
+		SprayerMkIIPlugin.GetSanitisedSinglePaintKey();
 
 	/// <summary>
 	/// Consumes one spray action from <paramref name="can"/> against <paramref name="target"/>,

@@ -5,6 +5,7 @@ Whole-network Spray Gun painting for pipes, cables, and chutes in Stationeers, p
 ## Features
 
 - **Whole-network painting:** Spraying a pipe (including inline tanks), cable, or chute paints the connected network. Standalone tanks and attached devices are left alone. Hold **Shift** (configurable) for one segment.
+- **Door painting:** Spraying a door paints the side you face. With two cans in Spray Gun MkII, primary paints the frame and secondary paints the door leaves. Supports vanilla, Delightful Diegetics, and Cozy Living doors.
 - **Spray Gun MkII:** Tier 2 Tool Manufactory (10 Steel, 10 Silicon, 5 Electrum). Holds two cans side by side for striped runs. Body is paintable.
 - **Can capacity and efficiency:** Scales paint can capacity (default `5x`, 100 hand sprays), fixes vanilla double-division on Spray Guns, and makes efficiency configurable (default `6x`, 600 sprays per `5x` can).
 - **Modded networks:** Supports LibConstruct networks (e.g. ReVolt cable trays).
@@ -38,7 +39,7 @@ dotnet build -c Release
 
 ## Cross-Mod API
 
-`SprayerMkII.SprayerMkIIApi` (`ApiVersion = 1`) exposes `IsMkII`, `GetSecondarySprayCan`, `TryGetSprayCans`, `GetEffectiveEfficiency`, `TryConsumeSprayCan`, and `RegisterCanValidator`/`UnregisterCanValidator` using standard BCL, Unity, and game types for direct or reflection-based integration.
+`SprayerMkII.SprayerMkIIApi` (`ApiVersion = 2`) exposes `IsMkII`, `GetSecondarySprayCan`, `TryGetSprayCans`, `GetEffectiveEfficiency`, `IsSinglePaintModifierHeld`, `GetSinglePaintModifierKey`, `TryConsumeSprayCan`, and `RegisterCanValidator`/`UnregisterCanValidator` using standard BCL, Unity, and game types for direct or reflection-based integration.
 
 ## Contributing
 

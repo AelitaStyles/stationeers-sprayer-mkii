@@ -18,6 +18,7 @@ internal static class SprayerMkIILifecycle {
 		lifecycle.Clear();
 		lifecycle.OnClearWorld(MultiplayerSync.ClearServerOverrides);
 		lifecycle.OnClearWorld(SprayPatches.Reset);
+		lifecycle.OnClearWorld(Doors.DoorPaintStore.Clear);
 		lifecycle.OnBeforePopulateInputPrefabs(OnBeforePopulateInputPrefabs);
 		lifecycle.OnBeforeStationpediaInitialize(MkIIPrefabFactory.RefreshThumbnail);
 		lifecycle.OnBeforeLoadDataFiles(() => MkIIPrefabFactory.EnsureRegistered());
@@ -26,6 +27,8 @@ internal static class SprayerMkIILifecycle {
 		lifecycle.OnClearPrefabs(MkIIModelBuilder.Reset);
 		lifecycle.OnClearPrefabs(PrefabPatches.Reset);
 		lifecycle.OnClearPrefabs(MultiplayerSync.ClearServerOverrides);
+		lifecycle.OnClearPrefabs(MeshPlaneSplitter.Reset);
+		lifecycle.OnClearPrefabs(Doors.DoorMeshAssetLoader.Reset);
 		lifecycle.OnShutdown(SprayPatches.Reset);
 		lifecycle.OnShutdown(MultiplayerSync.ClearServerOverrides);
 		lifecycle.OnShutdown(MkIIPrefabFactory.Reset);
@@ -34,6 +37,9 @@ internal static class SprayerMkIILifecycle {
 		lifecycle.OnShutdown(PrefabCloneHelper.Reset);
 		lifecycle.OnShutdown(PrefabLocalization.Reset);
 		lifecycle.OnShutdown(MkIIModelBuilder.Shutdown);
+		lifecycle.OnShutdown(Doors.DoorPaintStore.Clear);
+		lifecycle.OnShutdown(MeshPlaneSplitter.Reset);
+		lifecycle.OnShutdown(Doors.DoorMeshAssetLoader.Reset);
 		lifecycle.OnShutdown(SprayerMkIIApi.Shutdown);
 
 		MkIIRegistration.RegisterLocalization();

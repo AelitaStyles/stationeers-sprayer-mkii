@@ -150,7 +150,7 @@ internal static class SprayAttackReader {
 
 	/// <summary>Returns <c>true</c> when the attack was made by the local player's active hand.</summary>
 	internal static bool IsLocalAttacker(Attack attack) =>
-		!PrefabRegistryHelper.IsHeadless && attack.ActiveHand?.Parent == InventoryManager.Parent;
+		AttackInteractionHelper.IsLocalAttacker(attack);
 }
 
 /// <summary>
