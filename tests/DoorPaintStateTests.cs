@@ -109,4 +109,24 @@ public sealed class DoorPaintStateTests {
 		Assert.Equal(DoorPaintState.FollowVanilla, clean.BackWallColor);
 		Assert.Equal(DoorPaintState.Unpainted, clean.BackDoorColor);
 	}
+
+	[Fact]
+	public void WithSidePainted_MatchingVanillaOnBothSidesRemainsNonDefaultSoDoorLeavesStayPainted() {
+		DoorPaintState frontPainted = DoorPaintState.Default.WithSidePainted(
+			isBack: false,
+			wallSwatch: 4,
+			doorSwatch: 4,
+			vanillaColor: 4
+		);
+		DoorPaintState bothPainted = frontPainted.WithSidePainted(
+			isBack: true,
+			wallSwatch: 4,
+			doorSwatch: 4,
+			vanillaColor: 4
+		);
+
+		Assert.False(bothPainted.IsDefault);
+		bothPainted.Resolve(vanillaColor: 4, out int fw, out int fd, out int bw, out int bd);
+		Assert.Equal((4, 4, 4, 4), (fw, fd, bw, bd));
+	}
 }

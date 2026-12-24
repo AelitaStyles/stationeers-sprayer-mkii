@@ -43,7 +43,7 @@ internal static class DoorPaintStore {
 		}
 
 		if (broadcast) {
-			DoorPaintNetwork.BroadcastDoorPaint(door.ReferenceId, sanitised);
+			DoorPaintSync.BroadcastDoorPaint(door.ReferenceId, sanitised);
 		}
 	}
 

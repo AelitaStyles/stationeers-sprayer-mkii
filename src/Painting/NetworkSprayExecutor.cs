@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 using System.Collections.Generic;
-using System.Linq;
 using Assets.Scripts;
 using Assets.Scripts.Inventory;
 using Assets.Scripts.Localization2;
@@ -23,12 +22,18 @@ internal static class NetworkSprayExecutor {
 
 	/// <summary>Validated primary and optional secondary paint can state for one spray action.</summary>
 	private readonly struct SprayCansContext {
+		/// <summary>Active primary paint can.</summary>
 		public readonly SprayCan PrimaryCan;
+		/// <summary>Paint material of <see cref="PrimaryCan"/>.</summary>
 		public readonly Material PrimaryMaterial;
+		/// <summary>Resolved colour swatch for <see cref="PrimaryMaterial"/>.</summary>
 		public readonly ColorSwatch PrimarySwatch;
+		/// <summary>Optional distinct secondary paint can, or <c>null</c>.</summary>
 		public readonly SprayCan SecondaryCan;
+		/// <summary>Resolved colour swatch for <see cref="SecondaryCan"/>, or <c>null</c>.</summary>
 		public readonly ColorSwatch SecondarySwatch;
 
+		/// <summary><c>true</c> when a valid secondary paint can and swatch are loaded for striped painting.</summary>
 		public bool HasSecondary => SecondaryCan != null && SecondarySwatch != null;
 
 		/// <summary>Initialises validated can and swatch references.</summary>
@@ -245,7 +250,11 @@ internal static class NetworkSprayExecutor {
 		in SprayCansContext ctx,
 		float costScale
 	) {
-		foreach (var (segment, useSecondary) in toPaint.Where(item => item.Segment != null)) {
+		for (int i = 0; i < toPaint.Count; i++) {
+			var (segment, useSecondary) = toPaint[i];
+			if (segment == null) {
+				continue;
+			}
 			var can = useSecondary ? ctx.SecondaryCan : ctx.PrimaryCan;
 			var swatch = useSecondary ? ctx.SecondarySwatch : ctx.PrimarySwatch;
 

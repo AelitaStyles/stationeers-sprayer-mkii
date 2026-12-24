@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Aelita Styles
 // SPDX-License-Identifier: MIT
 
-using Assets.Scripts;
 using Assets.Scripts.Networking;
 using Assets.Scripts.Objects.Structures;
 using LaunchPadBooster;
@@ -71,7 +70,7 @@ public sealed class DoorPaintSyncMessage : INetworkMessage {
 /// <summary>
 /// Registers door paint network messages and late-join state syncing on <see cref="Mod"/>.
 /// </summary>
-internal static class DoorPaintNetwork {
+internal static class DoorPaintSync {
 	private const byte JoinWireVersion = 1;
 
 	/// <summary>Registers <see cref="DoorPaintSyncMessage"/> and the join-suffix serialiser.</summary>
@@ -95,12 +94,15 @@ internal static class DoorPaintNetwork {
 		}.SendToPeers();
 	}
 
+	/// <summary>Serialises and restores all custom door paint states in the LaunchPadBooster join suffix.</summary>
 	private sealed class DoorPaintJoinSuffixSerializer : IJoinSuffixSerializer {
+		/// <inheritdoc />
 		public void SerializeJoinSuffix(RocketBinaryWriter writer) {
 			writer.WriteByte(JoinWireVersion);
 			DoorPaintStore.SerializeJoinSnapshot(writer);
 		}
 
+		/// <inheritdoc />
 		public void DeserializeJoinSuffix(RocketBinaryReader reader) {
 			byte version = reader.ReadByte();
 			if (version != JoinWireVersion) {

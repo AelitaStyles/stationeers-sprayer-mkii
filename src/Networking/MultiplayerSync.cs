@@ -26,15 +26,15 @@ internal static class MultiplayerSync {
 		mod.Networking.Required = true;
 		mod.Networking.VersionValidator = VersionValidators.SameMinor(mod);
 		mod.Networking.JoinPrefixSerializer = new JoinConfigSerializer();
-		Doors.DoorPaintNetwork.Register(mod);
+		Doors.DoorPaintSync.Register(mod);
 	}
 
 	/// <summary>Serialises server-authoritative capacity and efficiency multipliers in the LaunchPadBooster join prefix.</summary>
 	private sealed class JoinConfigSerializer : IJoinPrefixSerializer {
 		/// <summary>Writes the host's sanitised paint can capacity and Spray Gun efficiency multipliers.</summary>
 		public void SerializeJoinPrefix(RocketBinaryWriter writer) {
-			writer.WriteSingle(SprayerMkIIPlugin.GetSanitisedCanCapacityMultiplier());
-			writer.WriteSingle(SprayerMkIIPlugin.GetSanitisedSprayGunEfficiency());
+			writer.WriteSingle(SprayerMkIIConfig.GetCanCapacityMultiplier());
+			writer.WriteSingle(SprayerMkIIConfig.GetSprayGunEfficiency());
 		}
 
 		/// <summary>Reads and applies the host's capacity and efficiency overrides on joining clients.</summary>
@@ -49,7 +49,9 @@ internal static class MultiplayerSync {
 	/// Per-attack spray modifier and stripe pattern unpacked from a remote <see cref="AttackWithMessage"/>.
 	/// </summary>
 	internal sealed class SprayAttackOptions {
+		/// <summary>Whether the attacker held the single-segment modifier key.</summary>
 		public readonly bool SingleSegment;
+		/// <summary>Unpacked dual-can stripe pattern steps (<c>true</c> = secondary can).</summary>
 		public readonly bool[] StripePattern;
 
 		/// <summary>Initialises a decoded remote spray options payload.</summary>
@@ -83,28 +85,38 @@ internal static class MultiplayerSync {
 			return _serverCanCapacityMultiplier.Value;
 		}
 
-		return SprayerMkIIPlugin.GetSanitisedCanCapacityMultiplier();
+		return SprayerMkIIConfig.GetCanCapacityMultiplier();
 	}
 
 	/// <summary>
 	/// Returns the active Spray Gun efficiency multiplier, preferring server overrides when connected as a client.
 	/// </summary>
-	internal static float GetEffectiveSprayGunEfficiency(float fallback = 6f) {
+	internal static float GetEffectiveSprayGunEfficiency(float fallback = SprayerMkIIConfig.DefaultSprayGunEfficiency) {
 		if (NetworkManager.IsClient && _serverSprayGunEfficiency.HasValue) {
 			return _serverSprayGunEfficiency.Value;
 		}
 
-		return SprayerMkIIPlugin.GetSanitisedSprayGunEfficiency(fallback);
+		return SprayerMkIIConfig.GetSprayGunEfficiency(fallback);
 	}
 
 	/// <summary>
 	/// Applies sanitised server-authoritative multipliers received on join and refreshes prefabs.
 	/// </summary>
 	internal static void ApplyServerOverrides(float canCapacityMultiplier, float sprayGunEfficiency) {
-		_serverCanCapacityMultiplier = SprayerMkIIPlugin.SanitiseFloat(canCapacityMultiplier, 1f, 100f, 5f);
-		_serverSprayGunEfficiency = SprayerMkIIPlugin.SanitiseFloat(sprayGunEfficiency, 1f, 32f, 6f);
-		PrefabPatches.RefreshSprayCans();
-		PrefabPatches.RefreshSprayGuns();
+		_serverCanCapacityMultiplier = SprayerMkIIConfig.SanitiseFloat(
+			canCapacityMultiplier,
+			SprayerMkIIConfig.MinCanCapacityMultiplier,
+			SprayerMkIIConfig.MaxCanCapacityMultiplier,
+			SprayerMkIIConfig.DefaultCanCapacityMultiplier
+		);
+		_serverSprayGunEfficiency = SprayerMkIIConfig.SanitiseFloat(
+			sprayGunEfficiency,
+			SprayerMkIIConfig.MinSprayGunEfficiency,
+			SprayerMkIIConfig.MaxSprayGunEfficiency,
+			SprayerMkIIConfig.DefaultSprayGunEfficiency
+		);
+		SprayGunPatches.RefreshSprayCans();
+		SprayGunPatches.RefreshSprayGuns();
 	}
 
 	/// <summary>
@@ -118,8 +130,8 @@ internal static class MultiplayerSync {
 		CurrentRemoteSprayOptions = null;
 
 		if (hadOverrides) {
-			PrefabPatches.RefreshSprayCans();
-			PrefabPatches.RefreshSprayGuns();
+			SprayGunPatches.RefreshSprayCans();
+			SprayGunPatches.RefreshSprayGuns();
 		}
 	}
 
@@ -153,7 +165,6 @@ internal static class MultiplayerSync {
 	internal static void WriteSprayAttackOptions(AttackWithMessage message, RocketBinaryWriter writer) {
 		var activeSlot = Stationeers.ModKit.ThingLifetime.TryFindAlive(message.AttackParentId, out Thing parent)
 			&& parent.Slots != null
-			&& message.ActiveHandSlotId >= 0
 			&& message.ActiveHandSlotId < parent.Slots.Count
 			? parent.Slots[message.ActiveHandSlotId]
 			: null;
@@ -164,8 +175,8 @@ internal static class MultiplayerSync {
 		}
 
 		SprayProtocolLogic.PackSprayOptions(
-			SprayInputHelper.IsSinglePaintModifierHeld(),
-			SprayPatches.GetStripePattern(),
+			SprayerMkIIConfig.IsSinglePaintModifierHeld(),
+			SprayerMkIIConfig.GetStripePattern(),
 			out var flags,
 			out var len,
 			out var bits
@@ -213,10 +224,14 @@ internal static class AttackWithMessagePatches {
 		MultiplayerSync.ReadSprayAttackOptions(__instance, reader);
 	}
 
+	/// <summary>Captures previous remote attack scope so nested or failing message processing restores cleanly.</summary>
 	private sealed class RemoteAttackScope {
+		/// <summary>Previous <see cref="MultiplayerSync.IsProcessingRemoteAttack"/> flag.</summary>
 		public readonly bool WasRemote;
+		/// <summary>Previous <see cref="MultiplayerSync.CurrentRemoteSprayOptions"/> payload.</summary>
 		public readonly MultiplayerSync.SprayAttackOptions PreviousOptions;
 
+		/// <summary>Initialises a saved remote-attack scope snapshot.</summary>
 		public RemoteAttackScope(bool wasRemote, MultiplayerSync.SprayAttackOptions previousOptions) {
 			WasRemote = wasRemote;
 			PreviousOptions = previousOptions;

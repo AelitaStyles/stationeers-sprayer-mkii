@@ -55,8 +55,8 @@ internal static class MkIISlotBuilder {
 	/// <summary>Reconfigures slot 0 as the Primary Paint bay and binds its collider and interactable.</summary>
 	private static BoxCollider ConfigurePrimarySlot(SprayGun mk2, Slot primary, Interactable slot1Interactable) {
 		primary.Parent = mk2;
-		primary.StringKey = PrefabPatches.PrimarySlotKey;
-		primary.StringHash = Animator.StringToHash(PrefabPatches.PrimarySlotKey);
+		primary.StringKey = SprayGunPatches.PrimarySlotKey;
+		primary.StringHash = Animator.StringToHash(SprayGunPatches.PrimarySlotKey);
 		primary.Location = CreateMount(mk2.transform, "SlotLocation_Primary", PrimaryBayPos, PrimaryBayRot);
 		primary.HidesOccupant = false;
 		primary.OccupantCastsShadows = true;
@@ -70,10 +70,11 @@ internal static class MkIISlotBuilder {
 
 		primary.Collider = primaryCol;
 		if (slot1Interactable != null) {
-			slot1Interactable.StringKey = PrefabPatches.PrimarySlotKey;
-			slot1Interactable.StringHash = Animator.StringToHash(PrefabPatches.PrimarySlotKey);
+			slot1Interactable.StringKey = SprayGunPatches.PrimarySlotKey;
+			slot1Interactable.StringHash = Animator.StringToHash(SprayGunPatches.PrimarySlotKey);
 			slot1Interactable.Collider = primaryCol;
 			slot1Interactable.Slot = primary;
+			slot1Interactable.CacheBounds();
 			primary.Interactable = slot1Interactable;
 		}
 
@@ -93,8 +94,8 @@ internal static class MkIISlotBuilder {
 		var secondaryCol = CreateSlotCollider(secondaryLoc, primaryCol, "SlotCollider_Secondary");
 
 		return new Slot {
-			StringKey = PrefabPatches.SecondarySlotKey,
-			StringHash = Animator.StringToHash(PrefabPatches.SecondarySlotKey),
+			StringKey = SprayGunPatches.SecondarySlotKey,
+			StringHash = Animator.StringToHash(SprayGunPatches.SecondarySlotKey),
 			Type = primary.Type,
 			SpecificTypePrefabHashes = (int[])primary.SpecificTypePrefabHashes?.Clone(),
 			Location = secondaryLoc,
@@ -129,8 +130,8 @@ internal static class MkIISlotBuilder {
 
 		var fallbackBounds = new Bounds(Vector3.zero, secondary.Collider.size);
 		var secondaryInteractable = new Interactable {
-			StringKey = PrefabPatches.SecondarySlotKey,
-			StringHash = Animator.StringToHash(PrefabPatches.SecondarySlotKey),
+			StringKey = SprayGunPatches.SecondarySlotKey,
+			StringHash = Animator.StringToHash(SprayGunPatches.SecondarySlotKey),
 			Parent = mk2,
 			Collider = secondary.Collider,
 			Action = InteractableType.Slot2,

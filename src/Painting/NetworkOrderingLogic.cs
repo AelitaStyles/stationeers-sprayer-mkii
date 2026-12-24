@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace SprayerMkII;
 
@@ -49,8 +48,11 @@ internal static class NetworkOrderingLogic {
 			var neighbors = getNeighbors(current);
 			adjacency[current] = neighbors;
 
-			foreach (var neighbor in neighbors.Where(visited.Add)) {
-				queue.Enqueue(neighbor);
+			for (int i = 0; i < neighbors.Count; i++) {
+				T neighbor = neighbors[i];
+				if (visited.Add(neighbor)) {
+					queue.Enqueue(neighbor);
+				}
 			}
 		}
 
@@ -76,9 +78,12 @@ internal static class NetworkOrderingLogic {
 				continue;
 			}
 
-			foreach (var neighbor in neighbors.Where(n => !patternIndex.ContainsKey(n))) {
-				patternIndex[neighbor] = nextIndex;
-				distQueue.Enqueue((neighbor, nextIndex));
+			for (int i = 0; i < neighbors.Count; i++) {
+				T neighbor = neighbors[i];
+				if (!patternIndex.ContainsKey(neighbor)) {
+					patternIndex[neighbor] = nextIndex;
+					distQueue.Enqueue((neighbor, nextIndex));
+				}
 			}
 		}
 
@@ -92,8 +97,11 @@ internal static class NetworkOrderingLogic {
 		Func<T, bool> shouldPaint,
 		Action<T, int> emit
 	) where T : class {
-		foreach (var node in paintOrder.Where(n => shouldPaint == null || shouldPaint(n))) {
-			emit(node, patternIndex.TryGetValue(node, out var idx) ? idx : 0);
+		for (int i = 0; i < paintOrder.Count; i++) {
+			T node = paintOrder[i];
+			if (shouldPaint == null || shouldPaint(node)) {
+				emit(node, patternIndex.TryGetValue(node, out var idx) ? idx : 0);
+			}
 		}
 	}
 
@@ -110,7 +118,11 @@ internal static class NetworkOrderingLogic {
 		T bestEndpoint = null;
 		T bestAny = null;
 
-		foreach (var node in component.Where(n => shouldPaint == null || shouldPaint(n))) {
+		for (int i = 0; i < component.Count; i++) {
+			T node = component[i];
+			if (shouldPaint != null && !shouldPaint(node)) {
+				continue;
+			}
 			if (IsEarlierCandidate(node, bestAny, compareNodes)) {
 				bestAny = node;
 			}

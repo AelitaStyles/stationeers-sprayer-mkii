@@ -1,11 +1,8 @@
 // Copyright (c) 2026 Aelita Styles
 // SPDX-License-Identifier: MIT
 
-using System;
-using Assets.Scripts;
 using Assets.Scripts.Objects;
 using Assets.Scripts.Objects.Electrical;
-using HarmonyLib;
 using Reagents;
 using Stationeers.PrefabKit;
 
@@ -14,8 +11,11 @@ namespace SprayerMkII;
 /// <summary>
 /// Registers display strings and the Tier 2 Tool Manufactory recipe for Spray Gun MkII.
 /// </summary>
-internal static class MkIIRegistration {
+internal static class MkIIRegistrar {
+	/// <summary>Localised display name for Spray Gun MkII.</summary>
 	internal const string DisplayName = "Spray Gun MkII";
+
+	/// <summary>Localised Stationpedia and tooltip description for Spray Gun MkII.</summary>
 	internal const string Description =
 		"Holds two {SLOT:SprayCan} cans side by side for striped network painting.";
 
@@ -25,8 +25,8 @@ internal static class MkIIRegistration {
 	/// </summary>
 	internal static void RegisterLocalization() {
 		PrefabLocalization.RegisterThing(MkIIPrefabFactory.PrefabHash, DisplayName, Description);
-		PrefabLocalization.RegisterSlot(PrefabPatches.PrimarySlotKey, PrefabPatches.PrimarySlotDisplayName);
-		PrefabLocalization.RegisterSlot(PrefabPatches.SecondarySlotKey, PrefabPatches.SecondarySlotDisplayName);
+		PrefabLocalization.RegisterSlot(SprayGunPatches.PrimarySlotKey, SprayGunPatches.PrimarySlotDisplayName);
+		PrefabLocalization.RegisterSlot(SprayGunPatches.SecondarySlotKey, SprayGunPatches.SecondarySlotDisplayName);
 	}
 
 	/// <summary>
@@ -55,24 +55,6 @@ internal static class MkIIRegistration {
 			refreshList: true
 		)) {
 			SprayerMkIIPlugin.Log.LogInfo($"Registered Tier 2 Tool Manufactory recipe for {MkIIPrefabFactory.PrefabName}.");
-		}
-	}
-}
-
-/// <summary>
-/// Registers the MkII prefab, localisation, and Tool Manufactory recipe once game data loads.
-/// </summary>
-[HarmonyPatch(typeof(WorldManager), nameof(WorldManager.AfterLoadDataFiles))]
-internal static class WorldManagerAfterLoadDataFilesPatch {
-	/// <summary>Ensures the MkII prefab, localisation, and Tool Manufactory recipe are registered after data load.</summary>
-	[HarmonyPrefix]
-	private static void Prefix() {
-		try {
-			MkIIPrefabFactory.EnsureRegistered();
-			MkIIRegistration.RegisterLocalization();
-			MkIIRegistration.RegisterRecipe();
-		} catch (Exception ex) {
-			SprayerMkIIPlugin.Log.LogError($"Failed to register MkII recipe/localisation: {ex}");
 		}
 	}
 }

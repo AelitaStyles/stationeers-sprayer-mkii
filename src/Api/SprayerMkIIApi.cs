@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using Assets.Scripts.Objects;
 using Assets.Scripts.Objects.Items;
-using Stationeers.PrefabKit;
 using UnityEngine;
 
 namespace SprayerMkII;
@@ -82,13 +81,13 @@ public static class SprayerMkIIApi {
 	public static bool IsSinglePaintModifierHeld() =>
 		MultiplayerSync.IsProcessingRemoteAttack
 			? MultiplayerSync.CurrentRemoteSprayOptions?.SingleSegment ?? false
-			: !PrefabRegistryHelper.IsHeadless && SprayInputHelper.IsSinglePaintModifierHeld();
+			: SprayerMkIIConfig.IsSinglePaintModifierHeld();
 
 	/// <summary>
 	/// Returns the configured local spray modifier <see cref="KeyCode"/>.
 	/// </summary>
 	public static KeyCode GetSinglePaintModifierKey() =>
-		SprayerMkIIPlugin.GetSanitisedSinglePaintKey();
+		SprayerMkIIConfig.GetSinglePaintModifierKey();
 
 	/// <summary>
 	/// Consumes one spray action from <paramref name="can"/> against <paramref name="target"/>,

@@ -6,11 +6,9 @@ using System.Collections.Generic;
 using Assets.Scripts;
 using Assets.Scripts.Objects;
 using Assets.Scripts.Objects.Items;
-using Assets.Scripts.UI;
 using HarmonyLib;
 using Stationeers.PrefabKit;
 using UnityEngine;
-using Object = UnityEngine.Object;
 
 namespace SprayerMkII;
 
@@ -19,10 +17,14 @@ namespace SprayerMkII;
 /// renders an inventory thumbnail, and registers ItemSprayGunMkII with Stationeers.
 /// </summary>
 internal static class MkIIPrefabFactory {
+	/// <summary>Prefab name of the custom dual-can Spray Gun MkII.</summary>
 	internal const string PrefabName = "ItemSprayGunMkII";
+	/// <summary>Prefab name of the vanilla Spray Gun cloned to build MkII.</summary>
 	internal const string VanillaPrefabName = "ItemSprayGun";
+	/// <summary>Hashed prefab identifier matching <see cref="PrefabName"/>.</summary>
 	internal static readonly int PrefabHash = Animator.StringToHash(PrefabName);
 
+	/// <summary>Registered <c>ItemSprayGunMkII</c> prefab instance, or <c>null</c> before registration.</summary>
 	internal static SprayGun MkIIPrefab { get; private set; }
 	private static readonly Dictionary<int, Sprite> PaintedThumbnails = new();
 
@@ -57,7 +59,7 @@ internal static class MkIIPrefabFactory {
 		var mk2 = PrefabCloneHelper.CloneDormant(vanillaGun, PrefabName, clone => {
 			clone.RecipeTier = MachineTier.TierTwo;
 			MkIIModelBuilder.ApplyModelAndSlots(clone, vanillaGun);
-			PrefabPatches.ApplyGunEfficiency(clone);
+			SprayGunPatches.ApplyGunEfficiency(clone);
 		});
 		if (mk2 == null) {
 			SprayerMkIIPlugin.Log.LogError("Cloned prefab is missing SprayGun component.");
@@ -97,17 +99,14 @@ internal static class MkIIPrefabFactory {
 			return;
 		}
 
-		try {
-			var sprite = RenderThumbnailSprite(mk2);
-			if (sprite != null) {
-				mk2.Thumbnail = sprite;
-				mk2.Thumbnails = new[] { sprite };
-				return;
-			}
-		} catch (Exception ex) {
-			SprayerMkIIPlugin.Log.LogWarning($"Thumbnail render failed, falling back to vanilla icon: {ex.Message}");
+		var sprite = RenderThumbnailSprite(mk2);
+		if (sprite != null) {
+			mk2.Thumbnail = sprite;
+			mk2.Thumbnails = new[] { sprite };
+			return;
 		}
 
+		SprayerMkIIPlugin.Log.LogWarning("Thumbnail render returned null, falling back to vanilla icon.");
 		if (vanillaGun != null) {
 			if (mk2.Thumbnail == null) {
 				mk2.Thumbnail = vanillaGun.Thumbnail;
@@ -130,6 +129,7 @@ internal static class MkIIPrefabFactory {
 			return cached;
 		}
 
+		// Guard atlas pixel remapping in MkIIModelBuilder.GetPaintedMaterial; RenderSprite already catches render failures.
 		try {
 			var sprite = RenderThumbnailSprite(MkIIPrefab, swatch);
 			if (sprite != null) {
@@ -169,7 +169,7 @@ internal static class MkIIPrefabFactory {
 }
 
 /// <summary>
-/// Hooks prefab registration, Stationpedia thumbnail refresh, and painted MkII thumbnail lookups.
+/// Supplies painted inventory and prefab thumbnail sprites for <c>ItemSprayGunMkII</c>.
 /// </summary>
 [HarmonyPatch]
 internal static class MkIIPrefabPatches {

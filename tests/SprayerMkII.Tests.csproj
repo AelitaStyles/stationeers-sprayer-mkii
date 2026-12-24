@@ -18,8 +18,8 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<Compile Include="../src/Network/SprayProtocolLogic.cs" Link="Production/SprayProtocolLogic.cs" />
-		<Compile Include="../src/Network/NetworkOrderingLogic.cs" Link="Production/NetworkOrderingLogic.cs" />
+		<Compile Include="../src/Networking/SprayProtocolLogic.cs" Link="Production/SprayProtocolLogic.cs" />
+		<Compile Include="../src/Painting/NetworkOrderingLogic.cs" Link="Production/NetworkOrderingLogic.cs" />
 		<Compile Include="../src/Doors/DoorPaintState.cs" Link="Production/DoorPaintState.cs" />
 	</ItemGroup>
 </Project>

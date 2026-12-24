@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Assets.Scripts.GridSystem;
 using Assets.Scripts.Networks;
 using Assets.Scripts.Objects;
@@ -25,7 +24,9 @@ internal static class NetworkPaintHelper {
 	/// A paintable network segment paired with its deterministic stripe pattern step index.
 	/// </summary>
 	internal readonly struct SegmentEntry {
+		/// <summary>Network segment <see cref="Thing"/> to paint.</summary>
 		public readonly Thing Segment;
+		/// <summary>Deterministic hop index from the component's stripe root.</summary>
 		public readonly int PatternIndex;
 
 		/// <summary>Initialises a segment entry with its assigned stripe index.</summary>
@@ -63,7 +64,7 @@ internal static class NetworkPaintHelper {
 
 	/// <summary>Returns <c>true</c> when <paramref name="thing"/> exists and supports standard custom-colour painting.</summary>
 	internal static bool IsPaintable(Thing thing) =>
-		thing != null && !thing.HasColorState && thing.PaintableMaterial != null;
+		thing != null && thing.IsPaintable && !thing.HasColorState;
 
 	/// <summary>
 	/// Orders all connected components using two-pass BFS: outward from the clicked segment for paint order,
@@ -83,8 +84,11 @@ internal static class NetworkPaintHelper {
 		}
 
 		// Include segments in the same network separated by an inline device.
-		foreach (var member in allMembers.Where(m => m != null && visited.Add(m))) {
-			ProcessComponent(member, visited, getNeighbors, shouldPaint, result);
+		for (int i = 0; i < allMembers.Count; i++) {
+			T member = allMembers[i];
+			if (member != null && visited.Add(member)) {
+				ProcessComponent(member, visited, getNeighbors, shouldPaint, result);
+			}
 		}
 
 		return result;
@@ -117,8 +121,14 @@ internal static class NetworkPaintHelper {
 		}
 
 		var members = new List<Cable>();
-		if (startCable.CableNetwork.CableList != null) {
-			members.AddRange(startCable.CableNetwork.CableList.Where(IsPaintable));
+		var cableList = startCable.CableNetwork.CableList;
+		if (cableList != null) {
+			for (int i = 0; i < cableList.Count; i++) {
+				Cable cable = cableList[i];
+				if (IsPaintable(cable)) {
+					members.Add(cable);
+				}
+			}
 		}
 
 		ordered = OrderNetwork(
@@ -188,7 +198,11 @@ internal static class NetworkPaintHelper {
 			return neighbors;
 		}
 
-		foreach (var end in current.OpenEnds.Where(e => e != null)) {
+		for (int i = 0; i < current.OpenEnds.Count; i++) {
+			Connection end = current.OpenEnds[i];
+			if (end == null) {
+				continue;
+			}
 			end.Initialize();
 			TryAddCellNeighbor(current, end, end.FacingGrid, canTraverse, neighbors);
 			if (end.LocalGrid != end.FacingGrid) {

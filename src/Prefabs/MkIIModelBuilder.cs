@@ -27,6 +27,7 @@ internal static class MkIIModelBuilder {
 		"SprayerMkII.Assets."
 	);
 
+	/// <summary>Primary atlas material bound onto the embedded MkII body mesh.</summary>
 	internal static Material BaseMaterial { get; private set; }
 
 	/// <summary>
@@ -41,16 +42,18 @@ internal static class MkIIModelBuilder {
 	/// Applies the MkII bundle model, collider, blueprint, and twin paint can bays to the cloned prefab.
 	/// </summary>
 	internal static void ApplyModelAndSlots(SprayGun mk2, SprayGun vanillaGun) {
-		if (TryApplyEmbeddedModel(mk2, vanillaGun, out var modelRoot)) {
-			PrefabRegistryHelper.FitBoundsToModel(
-				mk2,
-				modelRoot,
-				stripMeshColliders: true,
-				addBoxColliderIfMissing: true
-			);
-			PrefabRegistryHelper.ReplaceBlueprintMesh(mk2, vanillaGun, modelRoot);
-		} else {
-			SprayerMkIIPlugin.Log.LogWarning($"Embedded model '{ModelAssetName}' not found or empty; using vanilla SprayGun mesh.");
+		if (!PrefabRegistryHelper.IsHeadless) {
+			if (TryApplyEmbeddedModel(mk2, vanillaGun, out var modelRoot)) {
+				PrefabRegistryHelper.FitBoundsToModel(
+					mk2,
+					modelRoot,
+					stripMeshColliders: true,
+					addBoxColliderIfMissing: true
+				);
+				PrefabRegistryHelper.ReplaceBlueprintMesh(mk2, vanillaGun, modelRoot);
+			} else {
+				SprayerMkIIPlugin.Log.LogWarning($"Embedded model '{ModelAssetName}' not found or empty; using vanilla SprayGun mesh.");
+			}
 		}
 
 		MkIISlotBuilder.SetupTwinSlots(mk2);

@@ -11,10 +11,14 @@ namespace SprayerMkII;
 /// packing/unpacking helpers shared between runtime code and unit tests.
 /// </summary>
 internal static class SprayProtocolLogic {
+	/// <summary>Wire flag bit indicating that stripe length and bitmask bytes follow.</summary>
 	internal const byte FlagHasSprayOptions = 1 << 0;
+	/// <summary>Wire flag bit indicating that the attacker held the single-segment modifier key.</summary>
 	internal const byte FlagSingleSegment = 1 << 1;
+	/// <summary>Maximum number of steps encoded in a 16-bit stripe pattern mask.</summary>
 	internal const int MaxStripePatternLength = 16;
 
+	/// <summary>Default dual-can stripe pattern (primary, primary, secondary).</summary>
 	internal static readonly bool[] DefaultStripePattern = { false, false, true };
 
 	/// <summary>

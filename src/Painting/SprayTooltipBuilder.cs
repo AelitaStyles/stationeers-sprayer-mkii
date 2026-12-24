@@ -6,6 +6,7 @@ using Assets.Scripts;
 using Assets.Scripts.Localization2;
 using Assets.Scripts.Objects;
 using Assets.Scripts.Objects.Items;
+using Stationeers.ModKit;
 using UnityEngine;
 
 namespace SprayerMkII;
@@ -43,9 +44,9 @@ internal static class SprayTooltipBuilder {
 			sb.AppendLine(GameStrings.ItemInSlotValue.AsString(secondaryCan.ToTooltip(), secondaryCan.GetQuantityText()));
 		}
 
-		var modifierKey = SprayerMkIIPlugin.GetSanitisedSinglePaintKey();
+		var modifierKey = SprayerMkIIConfig.GetSinglePaintModifierKey();
 		if (modifierKey != KeyCode.None) {
-			sb.AppendLine($"Hold {SprayInputHelper.FormatKeyName(modifierKey)} for single segment");
+			sb.AppendLine($"Hold {KeyLabelFormatter.FormatKeyName(modifierKey)} for single segment");
 		}
 		return sb.ToString();
 	}

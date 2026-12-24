@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 using System.Collections.Generic;
-using System.Linq;
 using Assets.Scripts;
 using Assets.Scripts.Objects;
 using Stationeers.PrefabKit;
@@ -160,8 +159,11 @@ internal static class MkIIPaintMaterialHelper {
 		Material baseMaterial,
 		Material targetMat
 	) {
-		foreach (var tr in renderers.Where(r => r != null)) {
-			ApplyToSingleThingRenderer(tr, bundleModelRoot, baseMaterial, targetMat);
+		for (int i = 0; i < renderers.Count; i++) {
+			ThingRenderer tr = renderers[i];
+			if (tr != null) {
+				ApplyToSingleThingRenderer(tr, bundleModelRoot, baseMaterial, targetMat);
+			}
 		}
 	}
 

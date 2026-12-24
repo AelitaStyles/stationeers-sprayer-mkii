@@ -17,9 +17,13 @@ namespace SprayerMkII.Doors;
 /// splitting readable meshes along the door's centreline and preserving Delightful Diegetics / Cozy Living overrides.
 /// </summary>
 internal static class DoorPaintVisuals {
+	/// <summary>Cached pre-split mesh, split descriptor, and unpainted baseline materials for one door renderer.</summary>
 	private sealed class RendererBaseline {
+		/// <summary>Original unsplit mesh captured before splitting.</summary>
 		public Mesh OriginalMesh;
+		/// <summary>Cached plane-split mesh descriptor for this renderer.</summary>
 		public SplitPlaneMesh Split;
+		/// <summary>Original unpainted material slots matching <see cref="OriginalMesh"/>.</summary>
 		public Material[] OriginalMaterials;
 	}
 
@@ -27,7 +31,7 @@ internal static class DoorPaintVisuals {
 
 	/// <summary>Re-applies custom front/back wall and door-leaf colours if <paramref name="door"/> has custom paint.</summary>
 	internal static void ApplyIfPainted(Door door) {
-		if (PrefabRegistryHelper.IsHeadless || !ThingLifetime.IsAlive(door) || door.IsCursor) {
+		if (PrefabRegistryHelper.IsHeadless || !ThingLifetime.IsAlive(door) || door.IsCursor || !door.IsStructureCompleted) {
 			return;
 		}
 
@@ -69,6 +73,7 @@ internal static class DoorPaintVisuals {
 		}
 	}
 
+	/// <summary>Restores a single split renderer back to its original mesh and materials.</summary>
 	private static bool TryRestoreRenderer(Door door, MeshRenderer mr) {
 		if (mr == null || !Baselines.TryGetValue(mr, out RendererBaseline baseline)) {
 			return false;
@@ -97,6 +102,7 @@ internal static class DoorPaintVisuals {
 			|| name.IndexOf("GateDoor", StringComparison.OrdinalIgnoreCase) >= 0;
 	}
 
+	/// <summary>Applies front/back wall or door-leaf materials onto a single door renderer.</summary>
 	private static void ApplyToRenderer(
 		Door door,
 		MeshRenderer mr,
@@ -130,6 +136,7 @@ internal static class DoorPaintVisuals {
 		PrefabRegistryHelper.ApplySharedMaterials(door, mr, mats, notifyRenderStateChanged: true);
 	}
 
+	/// <summary>Returns or builds the split-mesh baseline for <paramref name="mr"/>.</summary>
 	private static RendererBaseline EnsureBaseline(Door door, MeshRenderer mr, MeshFilter mf, bool isLeaf) {
 		Mesh currentMesh = mf.sharedMesh;
 		if (TryReuseBaseline(mr, currentMesh, out RendererBaseline reused, out Material[] preservedOriginalMats)) {
@@ -147,7 +154,7 @@ internal static class DoorPaintVisuals {
 			return null;
 		}
 
-		Matrix4x4 meshToDoorRoot = door.transform.worldToLocalMatrix * mr.transform.localToWorldMatrix;
+		Matrix4x4 meshToDoorRoot = DoorRestPoseResolver.ResolveMeshToDoorRoot(door, mr, isLeaf);
 		SplitPlaneMesh split = MeshPlaneSplitter.GetOrCreate(readableMesh, meshToDoorRoot, paintableMask);
 		if (split == null) {
 			return null;
@@ -162,6 +169,7 @@ internal static class DoorPaintVisuals {
 		return baseline;
 	}
 
+	/// <summary>Reuses an existing split baseline when the mesh still matches, or preserves its original materials across frame swaps.</summary>
 	private static bool TryReuseBaseline(
 		MeshRenderer mr,
 		Mesh currentMesh,
@@ -173,7 +181,7 @@ internal static class DoorPaintVisuals {
 		if (!Baselines.TryGetValue(mr, out RendererBaseline existing)) {
 			return false;
 		}
-		if (existing.Split != null && currentMesh == existing.Split.Mesh) {
+		if (existing.Split?.Mesh != null && currentMesh == existing.Split.Mesh) {
 			reused = existing;
 			return true;
 		}
@@ -187,6 +195,7 @@ internal static class DoorPaintVisuals {
 		return false;
 	}
 
+	/// <summary>Clones <paramref name="currentMats"/> and normalises paintable slots back to <see cref="Thing.PaintableMaterial"/>.</summary>
 	private static Material[] BuildUnpaintedBaselineMaterials(Door door, Material[] currentMats, int paintableMask) {
 		Material paintableMat = door.PaintableMaterial;
 		Material vanillaCustom = door.CustomColor != null && door.CustomColor.IsSet ? door.CustomColor.Normal : null;
@@ -205,6 +214,7 @@ internal static class DoorPaintVisuals {
 		return result;
 	}
 
+	/// <summary>Returns <paramref name="currentMesh"/> when readable, or falls back to an embedded readable door mesh.</summary>
 	private static Mesh ResolveReadableMesh(Door door, MeshRenderer mr, Mesh currentMesh) {
 		if (currentMesh != null && currentMesh.isReadable) {
 			return currentMesh;
@@ -215,6 +225,7 @@ internal static class DoorPaintVisuals {
 		return currentMesh;
 	}
 
+	/// <summary>Builds a submesh bitmask identifying paintable material slots on a door renderer.</summary>
 	private static int ComputePaintableMask(Door door, Material[] mats, bool isLeaf) {
 		Material paintableMat = door.PaintableMaterial;
 		Material vanillaCustom = door.CustomColor != null && door.CustomColor.IsSet ? door.CustomColor.Normal : null;
@@ -232,6 +243,7 @@ internal static class DoorPaintVisuals {
 		return mask;
 	}
 
+	/// <summary>Returns <c>true</c> when <paramref name="mat"/> should be split and recoloured for door painting.</summary>
 	private static bool IsPaintableSlot(Material mat, Material paintableMat, Material vanillaCustom, bool isLeaf) {
 		if (mat == paintableMat
 			|| (vanillaCustom != null && mat == vanillaCustom)
@@ -249,9 +261,11 @@ internal static class DoorPaintVisuals {
 		return paintableMat != null && name.StartsWith(paintableMat.name, StringComparison.OrdinalIgnoreCase);
 	}
 
+	/// <summary>Returns <c>true</c> when <paramref name="mat"/> uses Stationeers' texture-array paint material.</summary>
 	private static bool IsTextureArrayMaterial(Material mat) =>
 		mat != null && (mat == GameManager.GetTextureArrayColorMaterial() || mat.mainTexture is Texture2DArray);
 
+	/// <summary>Maps split submeshes onto front, back, or preserved non-paintable materials.</summary>
 	private static Material[] BuildMaterials(RendererBaseline baseline, Material frontMat, Material backMat) {
 		SplitPlaneMesh split = baseline.Split;
 		var mats = new Material[split.SourceSubmesh.Count];
@@ -268,6 +282,7 @@ internal static class DoorPaintVisuals {
 		return mats;
 	}
 
+	/// <summary>Returns <c>true</c> when <paramref name="mr"/> sits under a glass, status, label, or diegetic display subtree.</summary>
 	private static bool ShouldSkipRenderer(Door door, MeshRenderer mr) {
 		Transform current = mr.transform;
 		while (current != null && current != door.transform) {
@@ -279,6 +294,7 @@ internal static class DoorPaintVisuals {
 		return false;
 	}
 
+	/// <summary>Returns <c>true</c> when a transform name belongs to non-paintable glass, damaged, or cross-mod overlay parts.</summary>
 	private static bool ShouldSkipTransformName(string name) =>
 		name.IndexOf("Glass", StringComparison.OrdinalIgnoreCase) >= 0
 		|| name.IndexOf("Window", StringComparison.OrdinalIgnoreCase) >= 0

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 using System.Collections.Generic;
-using System.Linq;
 using Assets.Scripts.Objects;
 using Assets.Scripts.Objects.Items;
 using HarmonyLib;
@@ -14,10 +13,14 @@ namespace SprayerMkII;
 /// Scales spray paint can capacity and applies configured Spray Gun efficiency on prefab load.
 /// </summary>
 [HarmonyPatch(typeof(Thing), nameof(Thing.OnPrefabLoad))]
-internal static class PrefabPatches {
+internal static class SprayGunPatches {
+	/// <summary>Slot string key for the Spray Gun MkII primary paint bay.</summary>
 	internal const string PrimarySlotKey = "PrimaryPaint";
+	/// <summary>Slot string key for the Spray Gun MkII secondary paint bay.</summary>
 	internal const string SecondarySlotKey = "SecondaryPaint";
+	/// <summary>Localised display label for the primary paint bay.</summary>
 	internal const string PrimarySlotDisplayName = "Primary Paint";
+	/// <summary>Localised display label for the secondary paint bay.</summary>
 	internal const string SecondarySlotDisplayName = "Secondary Paint";
 
 	private static readonly Dictionary<int, float> BaseCanCapacities = new();
@@ -46,8 +49,11 @@ internal static class PrefabPatches {
 	/// Reapplies the effective capacity multiplier to all loaded spray paint can prefabs.
 	/// </summary>
 	internal static void RefreshSprayCans() {
-		foreach (var can in CanPrefabs.Where(c => c != null)) {
-			ApplyCanCapacity(can);
+		for (int i = 0; i < CanPrefabs.Count; i++) {
+			SprayCan can = CanPrefabs[i];
+			if (can != null) {
+				ApplyCanCapacity(can);
+			}
 		}
 	}
 
@@ -55,8 +61,11 @@ internal static class PrefabPatches {
 	/// Reapplies the effective efficiency multiplier to all loaded Spray Gun prefabs.
 	/// </summary>
 	internal static void RefreshSprayGuns() {
-		foreach (var gun in GunPrefabs.Where(g => g != null)) {
-			ApplyGunEfficiency(gun);
+		for (int i = 0; i < GunPrefabs.Count; i++) {
+			SprayGun gun = GunPrefabs[i];
+			if (gun != null) {
+				ApplyGunEfficiency(gun);
+			}
 		}
 	}
 

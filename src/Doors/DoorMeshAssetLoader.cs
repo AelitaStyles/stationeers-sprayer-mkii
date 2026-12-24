@@ -54,6 +54,7 @@ internal static class DoorMeshAssetLoader {
 		AssetPack.Unload();
 	}
 
+	/// <summary>Loads all named <see cref="MeshFilter"/> meshes from an embedded door GLB asset.</summary>
 	private static Dictionary<string, Mesh> LoadBundleMeshes(string prefabName) {
 		var map = new Dictionary<string, Mesh>(StringComparer.Ordinal);
 		GameObject root = AssetPack.LoadModel("Doors/" + prefabName);

@@ -127,6 +127,7 @@ public struct DoorPaintState : IEquatable<DoorPaintState> {
 	/// <summary>Returns <paramref name="value"/> if valid, otherwise <see cref="FollowVanilla"/>.</summary>
 	public static int SanitiseChannel(int value) => IsValidChannel(value) ? value : FollowVanilla;
 
+	/// <summary>Parses and range-validates a single comma-separated channel token.</summary>
 	private static bool TryParseChannel(string raw, out int value) =>
 		int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out value) && IsValidChannel(value);
 
