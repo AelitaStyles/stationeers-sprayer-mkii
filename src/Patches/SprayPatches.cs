@@ -68,7 +68,7 @@ internal static class SprayPatches {
 		}
 
 		bool isLocalPlayer = AttackInteractionHelper.IsLocalAttacker(attack);
-		var remoteOptions = MultiplayerSync.CurrentRemoteSprayOptions;
+		var remoteOptions = SprayerMkIINetwork.CurrentRemoteSprayOptions;
 		if (IsSingleSegmentMode(remoteOptions, isLocalPlayer)
 			|| !NetworkPaintHelper.TryGetNetworkSegments(__instance, out var networkSegments)) {
 			ClearActiveSprayGunIfLocal(isLocalPlayer);
@@ -81,14 +81,14 @@ internal static class SprayPatches {
 	}
 
 	/// <summary>Returns <c>true</c> when the spray request should paint only a single segment.</summary>
-	private static bool IsSingleSegmentMode(MultiplayerSync.SprayAttackOptions remoteOptions, bool isLocalPlayer) =>
-		MultiplayerSync.IsProcessingRemoteAttack
+	private static bool IsSingleSegmentMode(SprayerMkIINetwork.SprayAttackOptions remoteOptions, bool isLocalPlayer) =>
+		SprayerMkIINetwork.IsProcessingRemoteAttack
 			? remoteOptions?.SingleSegment ?? false
 			: isLocalPlayer && SprayerMkIIConfig.IsSinglePaintModifierHeld();
 
 	/// <summary>Resolves the active stripe pattern without allowing host config to bleed onto remote attacks.</summary>
-	private static bool[] ResolveStripePattern(MultiplayerSync.SprayAttackOptions remoteOptions) =>
-		MultiplayerSync.IsProcessingRemoteAttack
+	private static bool[] ResolveStripePattern(SprayerMkIINetwork.SprayAttackOptions remoteOptions) =>
+		SprayerMkIINetwork.IsProcessingRemoteAttack
 			? remoteOptions?.StripePattern ?? SprayProtocolLogic.DefaultStripePattern
 			: SprayerMkIIConfig.GetStripePattern();
 

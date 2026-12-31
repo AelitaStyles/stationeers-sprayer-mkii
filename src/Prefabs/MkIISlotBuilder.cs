@@ -3,6 +3,7 @@
 
 using Assets.Scripts.Objects;
 using Assets.Scripts.Objects.Items;
+using Stationeers.PrefabKit;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -30,7 +31,7 @@ internal static class MkIISlotBuilder {
 		var slot1Interactable = FindSlot1Interactable(mk2);
 		var primaryCol = ConfigurePrimarySlot(mk2, primary, slot1Interactable);
 
-		TrimExtraSlots(mk2);
+		PrefabSlotHelper.ResizeSlots(mk2, 1);
 
 		var secondary = BuildSecondarySlot(mk2, primary, primaryCol);
 		RegisterSecondaryInteractable(mk2, secondary, slot1Interactable);
@@ -79,13 +80,6 @@ internal static class MkIISlotBuilder {
 		}
 
 		return primaryCol;
-	}
-
-	/// <summary>Removes any extra slots beyond the primary slot before appending the secondary bay.</summary>
-	private static void TrimExtraSlots(SprayGun mk2) {
-		while (mk2.Slots.Count > 1) {
-			mk2.Slots.RemoveAt(mk2.Slots.Count - 1);
-		}
 	}
 
 	/// <summary>Constructs the Secondary Paint slot cloning compatibility settings from <paramref name="primary"/>.</summary>

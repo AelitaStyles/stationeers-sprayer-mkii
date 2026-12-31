@@ -72,15 +72,15 @@ public static class SprayerMkIIApi {
 	/// accounting for server multiplayer overrides and local configuration.
 	/// </summary>
 	public static float GetEffectiveEfficiency(SprayGun gun) =>
-		gun != null ? MultiplayerSync.GetEffectiveSprayGunEfficiency(gun.Efficiency) : 1f;
+		gun != null ? SprayerMkIINetwork.GetEffectiveSprayGunEfficiency(gun.Efficiency) : 1f;
 
 	/// <summary>
 	/// Returns <c>true</c> when the spray modifier key (single-segment / frame-paint modifier)
 	/// is currently held locally, or was set on the active remote <c>AttackWithMessage</c> in multiplayer.
 	/// </summary>
 	public static bool IsSinglePaintModifierHeld() =>
-		MultiplayerSync.IsProcessingRemoteAttack
-			? MultiplayerSync.CurrentRemoteSprayOptions?.SingleSegment ?? false
+		SprayerMkIINetwork.IsProcessingRemoteAttack
+			? SprayerMkIINetwork.CurrentRemoteSprayOptions?.SingleSegment ?? false
 			: SprayerMkIIConfig.IsSinglePaintModifierHeld();
 
 	/// <summary>
@@ -98,7 +98,7 @@ public static class SprayerMkIIApi {
 			return false;
 		}
 
-		var efficiency = gun != null ? MultiplayerSync.GetEffectiveSprayGunEfficiency(gun.Efficiency) : 1f;
+		var efficiency = gun != null ? SprayerMkIINetwork.GetEffectiveSprayGunEfficiency(gun.Efficiency) : 1f;
 		var cost = can.UseAmount / Mathf.Max(1f, efficiency);
 		return can.OnUseItem(cost, target);
 	}

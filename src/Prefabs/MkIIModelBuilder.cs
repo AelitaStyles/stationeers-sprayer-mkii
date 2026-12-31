@@ -126,27 +126,12 @@ internal static class MkIIModelBuilder {
 }
 
 /// <summary>
-/// Reapplies the recoloured MkII body material after all three <see cref="Thing.SetCustomColor"/> overloads.
+/// Reapplies the recoloured MkII body material after <see cref="Thing.SetCustomColor"/> via
+/// <see cref="Stationeers.ModKit.ModLifecycle.OnCustomColorChanged"/>.
 /// </summary>
-[HarmonyPatch]
 internal static class MkIIColorPatches {
-	/// <summary>Reapplies the recoloured MkII body material after <see cref="Thing.SetCustomColor(bool)"/>.</summary>
-	[HarmonyPostfix]
-	[HarmonyPatch(typeof(Thing), nameof(Thing.SetCustomColor), typeof(bool))]
-	private static void SetCustomColorBoolPostfix(Thing __instance) => ApplyIfMkII(__instance);
-
-	/// <summary>Reapplies the recoloured MkII body material after <see cref="Thing.SetCustomColor(int, bool)"/>.</summary>
-	[HarmonyPostfix]
-	[HarmonyPatch(typeof(Thing), nameof(Thing.SetCustomColor), typeof(int), typeof(bool))]
-	private static void SetCustomColorIntPostfix(Thing __instance) => ApplyIfMkII(__instance);
-
-	/// <summary>Reapplies the recoloured MkII body material after <see cref="Thing.SetCustomColor(ColorSwatch)"/>.</summary>
-	[HarmonyPostfix]
-	[HarmonyPatch(typeof(Thing), nameof(Thing.SetCustomColor), typeof(ColorSwatch))]
-	private static void SetCustomColorSwatchPostfix(Thing __instance) => ApplyIfMkII(__instance);
-
 	/// <summary>Applies the painted MkII atlas material if <paramref name="thing"/> is a Spray Gun MkII.</summary>
-	private static void ApplyIfMkII(Thing thing) {
+	internal static void ApplyIfMkII(Thing thing) {
 		if (SprayerMkIIApi.IsMkII(thing)) {
 			MkIIPaintMaterialHelper.ApplyPaintedMaterial(thing, MkIIModelBuilder.BaseMaterial);
 		}

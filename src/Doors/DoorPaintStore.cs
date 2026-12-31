@@ -6,7 +6,7 @@ using Assets.Scripts.Objects;
 using Assets.Scripts.Objects.Structures;
 using Stationeers.ModKit;
 
-namespace SprayerMkII.Doors;
+namespace SprayerMkII;
 
 /// <summary>
 /// Per-world registry of custom <see cref="DoorPaintState"/> entries backed by <see cref="ThingStateStore{T}"/>.

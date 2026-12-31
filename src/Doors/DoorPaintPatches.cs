@@ -10,7 +10,7 @@ using Assets.Scripts.Objects.Structures;
 using HarmonyLib;
 using Stationeers.ModKit;
 
-namespace SprayerMkII.Doors;
+namespace SprayerMkII;
 
 /// <summary>
 /// Harmony hooks routing door spray attacks, save/load persistence, visual reapplication,
@@ -66,21 +66,6 @@ internal static class DoorPaintPatches {
 	[HarmonyPatch(typeof(Structure), nameof(Structure.UpdateStateVisualizer))]
 	private static void StructureUpdateStateVisualizerPostfix(Structure __instance) => ReapplyIfPainted(__instance);
 
-	/// <summary>Reapplies custom door paint after <see cref="Thing.SetCustomColor(bool)"/>.</summary>
-	[HarmonyPostfix]
-	[HarmonyPatch(typeof(Thing), nameof(Thing.SetCustomColor), typeof(bool))]
-	private static void SetCustomColorBoolPostfix(Thing __instance) => ReapplyIfPainted(__instance);
-
-	/// <summary>Reapplies custom door paint after <see cref="Thing.SetCustomColor(int, bool)"/>.</summary>
-	[HarmonyPostfix]
-	[HarmonyPatch(typeof(Thing), nameof(Thing.SetCustomColor), typeof(int), typeof(bool))]
-	private static void SetCustomColorIntPostfix(Thing __instance) => ReapplyIfPainted(__instance);
-
-	/// <summary>Reapplies custom door paint after <see cref="Thing.SetCustomColor(ColorSwatch)"/>.</summary>
-	[HarmonyPostfix]
-	[HarmonyPatch(typeof(Thing), nameof(Thing.SetCustomColor), typeof(ColorSwatch))]
-	private static void SetCustomColorSwatchPostfix(Thing __instance) => ReapplyIfPainted(__instance);
-
 	/// <summary>Removes custom paint state when a door is destroyed.</summary>
 	[HarmonyPostfix]
 	[HarmonyPatch(typeof(Thing), nameof(Thing.OnDestroy))]
@@ -91,7 +76,7 @@ internal static class DoorPaintPatches {
 	}
 
 	/// <summary>Reapplies custom per-side paint when <paramref name="thing"/> is a completed painted door.</summary>
-	private static void ReapplyIfPainted(Thing thing) {
+	internal static void ReapplyIfPainted(Thing thing) {
 		if (thing is Door door && door.IsStructureCompleted && DoorPaintStore.HasCustomPaint(door.ReferenceId)) {
 			DoorPaintVisuals.ApplyIfPainted(door);
 		}

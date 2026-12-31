@@ -7,7 +7,7 @@ using System.Reflection;
 using Stationeers.PrefabKit;
 using UnityEngine;
 
-namespace SprayerMkII.Doors;
+namespace SprayerMkII;
 
 /// <summary>
 /// Loads embedded readable door meshes (<c>Assets/Build/Doors/&lt;PrefabName&gt;.glb.gz</c>)

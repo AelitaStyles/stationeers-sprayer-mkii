@@ -17,32 +17,36 @@ internal static class SprayerMkIILifecycle {
 	internal static void Register(ModLifecycle lifecycle) {
 		lifecycle.Clear();
 
-		lifecycle.OnClearWorld(MultiplayerSync.ClearServerOverrides);
+		lifecycle.OnClearWorld(SprayerMkIINetwork.ClearServerOverrides);
 		lifecycle.OnClearWorld(SprayPatches.Reset);
-		lifecycle.OnClearWorld(Doors.DoorPaintStore.Clear);
+		lifecycle.OnClearWorld(DoorPaintStore.Clear);
 
 		lifecycle.OnBeforePopulateInputPrefabs(OnBeforePopulateInputPrefabs);
 		lifecycle.OnBeforeStationpediaInitialize(MkIIPrefabFactory.RefreshThumbnail);
 		lifecycle.OnBeforeLoadDataFiles(() => MkIIPrefabFactory.EnsureRegistered());
 		lifecycle.OnAfterLoadDataFiles(OnAfterLoadDataFiles);
+		lifecycle.OnCustomColorChanged(DoorPaintPatches.ReapplyIfPainted);
+		lifecycle.OnCustomColorChanged(MkIIColorPatches.ApplyIfMkII);
 
 		lifecycle.OnClearPrefabs(PrefabCloneHelper.Reset);
 		lifecycle.OnClearPrefabs(MkIIPrefabFactory.Reset);
 		lifecycle.OnClearPrefabs(MkIIModelBuilder.Reset);
 		lifecycle.OnClearPrefabs(SprayGunPatches.Reset);
-		lifecycle.OnClearPrefabs(MultiplayerSync.ClearServerOverrides);
-		lifecycle.OnClearPrefabs(Doors.DoorMeshAssetLoader.Reset);
+		lifecycle.OnClearPrefabs(SprayerMkIINetwork.ClearServerOverrides);
+		lifecycle.OnClearPrefabs(DoorMeshAssetLoader.Reset);
+		lifecycle.OnClearPrefabs(MeshPlaneSplitter.Reset);
 
 		lifecycle.OnShutdown(SprayPatches.Reset);
-		lifecycle.OnShutdown(MultiplayerSync.ClearServerOverrides);
+		lifecycle.OnShutdown(SprayerMkIINetwork.ClearServerOverrides);
 		lifecycle.OnShutdown(MkIIPrefabFactory.Reset);
 		lifecycle.OnShutdown(MkIIModelBuilder.Reset);
 		lifecycle.OnShutdown(SprayGunPatches.Reset);
 		lifecycle.OnShutdown(PrefabCloneHelper.Reset);
 		lifecycle.OnShutdown(PrefabLocalization.Reset);
 		lifecycle.OnShutdown(MkIIModelBuilder.Shutdown);
-		lifecycle.OnShutdown(Doors.DoorPaintStore.Clear);
-		lifecycle.OnShutdown(Doors.DoorMeshAssetLoader.Reset);
+		lifecycle.OnShutdown(DoorPaintStore.Clear);
+		lifecycle.OnShutdown(DoorMeshAssetLoader.Reset);
+		lifecycle.OnShutdown(MeshPlaneSplitter.Reset);
 		lifecycle.OnShutdown(SprayerMkIIApi.Shutdown);
 		lifecycle.OnShutdown(SprayerMkIIConfig.Dispose);
 

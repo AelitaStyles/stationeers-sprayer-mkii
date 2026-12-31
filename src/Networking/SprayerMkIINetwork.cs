@@ -18,7 +18,7 @@ namespace SprayerMkII;
 /// via LaunchPadBooster, enforces major.minor version compatibility, and attaches per-attack spray
 /// options (single-segment modifier and stripe pattern) to <see cref="AttackWithMessage"/>.
 /// </summary>
-internal static class MultiplayerSync {
+internal static class SprayerMkIINetwork {
 	/// <summary>
 	/// Configures LaunchPadBooster multiplayer requirements, version validation, and join config sync.
 	/// </summary>
@@ -26,7 +26,7 @@ internal static class MultiplayerSync {
 		mod.Networking.Required = true;
 		mod.Networking.VersionValidator = VersionValidators.SameMinor(mod);
 		mod.Networking.JoinPrefixSerializer = new JoinConfigSerializer();
-		Doors.DoorPaintSync.Register(mod);
+		DoorPaintSync.Register(mod);
 	}
 
 	/// <summary>Serialises server-authoritative capacity and efficiency multipliers in the LaunchPadBooster join prefix.</summary>
@@ -214,25 +214,25 @@ internal static class AttackWithMessagePatches {
 	[HarmonyPostfix]
 	[HarmonyPatch(typeof(AttackWithMessage), nameof(AttackWithMessage.Serialize))]
 	private static void SerializePostfix(AttackWithMessage __instance, RocketBinaryWriter writer) {
-		MultiplayerSync.WriteSprayAttackOptions(__instance, writer);
+		SprayerMkIINetwork.WriteSprayAttackOptions(__instance, writer);
 	}
 
 	/// <summary>Reads trailing spray options from incoming <see cref="AttackWithMessage"/> packets.</summary>
 	[HarmonyPostfix]
 	[HarmonyPatch(typeof(AttackWithMessage), nameof(AttackWithMessage.Deserialize))]
 	private static void DeserializePostfix(AttackWithMessage __instance, RocketBinaryReader reader) {
-		MultiplayerSync.ReadSprayAttackOptions(__instance, reader);
+		SprayerMkIINetwork.ReadSprayAttackOptions(__instance, reader);
 	}
 
 	/// <summary>Captures previous remote attack scope so nested or failing message processing restores cleanly.</summary>
 	private sealed class RemoteAttackScope {
-		/// <summary>Previous <see cref="MultiplayerSync.IsProcessingRemoteAttack"/> flag.</summary>
+		/// <summary>Previous <see cref="SprayerMkIINetwork.IsProcessingRemoteAttack"/> flag.</summary>
 		public readonly bool WasRemote;
-		/// <summary>Previous <see cref="MultiplayerSync.CurrentRemoteSprayOptions"/> payload.</summary>
-		public readonly MultiplayerSync.SprayAttackOptions PreviousOptions;
+		/// <summary>Previous <see cref="SprayerMkIINetwork.CurrentRemoteSprayOptions"/> payload.</summary>
+		public readonly SprayerMkIINetwork.SprayAttackOptions PreviousOptions;
 
 		/// <summary>Initialises a saved remote-attack scope snapshot.</summary>
-		public RemoteAttackScope(bool wasRemote, MultiplayerSync.SprayAttackOptions previousOptions) {
+		public RemoteAttackScope(bool wasRemote, SprayerMkIINetwork.SprayAttackOptions previousOptions) {
 			WasRemote = wasRemote;
 			PreviousOptions = previousOptions;
 		}
@@ -245,9 +245,9 @@ internal static class AttackWithMessagePatches {
 		AttackWithMessage __instance,
 		out RemoteAttackScope __state
 	) {
-		__state = new RemoteAttackScope(MultiplayerSync.IsProcessingRemoteAttack, MultiplayerSync.CurrentRemoteSprayOptions);
-		MultiplayerSync.IsProcessingRemoteAttack = true;
-		MultiplayerSync.CurrentRemoteSprayOptions = MultiplayerSync.TryGetOptions(__instance, out var options)
+		__state = new RemoteAttackScope(SprayerMkIINetwork.IsProcessingRemoteAttack, SprayerMkIINetwork.CurrentRemoteSprayOptions);
+		SprayerMkIINetwork.IsProcessingRemoteAttack = true;
+		SprayerMkIINetwork.CurrentRemoteSprayOptions = SprayerMkIINetwork.TryGetOptions(__instance, out var options)
 			? options
 			: null;
 	}
@@ -260,8 +260,8 @@ internal static class AttackWithMessagePatches {
 		RemoteAttackScope __state
 	) {
 		if (__state != null) {
-			MultiplayerSync.IsProcessingRemoteAttack = __state.WasRemote;
-			MultiplayerSync.CurrentRemoteSprayOptions = __state.PreviousOptions;
+			SprayerMkIINetwork.IsProcessingRemoteAttack = __state.WasRemote;
+			SprayerMkIINetwork.CurrentRemoteSprayOptions = __state.PreviousOptions;
 		}
 		return __exception;
 	}

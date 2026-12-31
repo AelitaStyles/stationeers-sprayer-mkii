@@ -10,7 +10,7 @@ using Stationeers.ModKit;
 using Stationeers.PrefabKit;
 using UnityEngine;
 
-namespace SprayerMkII.Doors;
+namespace SprayerMkII;
 
 /// <summary>
 /// Applies independent front/back and wall/door-leaf paint swatches to <see cref="Door"/> renderers,
@@ -215,15 +215,12 @@ internal static class DoorPaintVisuals {
 	}
 
 	/// <summary>Returns <paramref name="currentMesh"/> when readable, or falls back to an embedded readable door mesh.</summary>
-	private static Mesh ResolveReadableMesh(Door door, MeshRenderer mr, Mesh currentMesh) {
-		if (currentMesh != null && currentMesh.isReadable) {
-			return currentMesh;
-		}
-		if (DoorMeshAssetLoader.TryGetReadableMesh(door.PrefabName, mr.gameObject.name, out Mesh replacement)) {
-			return replacement;
-		}
-		return currentMesh;
-	}
+	private static Mesh ResolveReadableMesh(Door door, MeshRenderer mr, Mesh currentMesh) =>
+		ReadableMeshResolver.TryResolveReadableMesh(
+			currentMesh,
+			() => DoorMeshAssetLoader.TryGetReadableMesh(door.PrefabName, mr.gameObject.name, out Mesh replacement) ? replacement : null,
+			out Mesh readable
+		) ? readable : currentMesh;
 
 	/// <summary>Builds a submesh bitmask identifying paintable material slots on a door renderer.</summary>
 	private static int ComputePaintableMask(Door door, Material[] mats, bool isLeaf) {

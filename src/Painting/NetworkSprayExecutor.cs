@@ -75,7 +75,7 @@ internal static class NetworkSprayExecutor {
 			return action.Fail(GameStrings.CantPaintSameColour, targetThing.ToTooltip(), ctx.PrimarySwatch.ToTooltip());
 		}
 
-		var efficiency = MultiplayerSync.GetEffectiveSprayGunEfficiency(gun.Efficiency);
+		var efficiency = SprayerMkIINetwork.GetEffectiveSprayGunEfficiency(gun.Efficiency);
 		var costScale = 1f / efficiency;
 		var paintableCount = CountPaintableSegments(toPaint, ctx, costScale);
 		if (paintableCount == 0) {

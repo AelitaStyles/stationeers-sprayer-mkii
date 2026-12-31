@@ -9,7 +9,7 @@ using Assets.Scripts.Objects.Items;
 using Assets.Scripts.Objects.Structures;
 using Stationeers.ModKit;
 
-namespace SprayerMkII.Doors;
+namespace SprayerMkII;
 
 /// <summary>
 /// Validates spray cans, builds tooltips, consumes paint, and applies independent front/back
@@ -72,7 +72,6 @@ internal static class DoorPaintExecutor {
 		return action;
 	}
 
-	/// <summary>Consumes paint, plays instant spray audio when applicable, and stores + broadcasts the updated door paint state.</summary>
 	private static void ApplyOnServer(
 		Door door,
 		DynamicThing sourceItem,
@@ -113,7 +112,6 @@ internal static class DoorPaintExecutor {
 		DoorPaintStore.Set(door, updated, broadcast: true);
 	}
 
-	/// <summary>Consumes primary and optional secondary spray cans for the wall and door-leaf channels that changed.</summary>
 	private static void ConsumeCans(
 		Door door,
 		SprayGun gun,
@@ -139,7 +137,6 @@ internal static class DoorPaintExecutor {
 		doorApplied = hasSecondary ? secondaryOk : primaryOk;
 	}
 
-	/// <summary>Fails <paramref name="action"/> with the vanilla same-colour message.</summary>
 	private static Thing.DelayedActionInstance FailSameColour(Thing.DelayedActionInstance action, Door door, int wallSwatch) {
 		ColorSwatch swatch = GameManager.GetColorSwatch(wallSwatch);
 		return swatch != null && swatch.IsSet
@@ -147,7 +144,6 @@ internal static class DoorPaintExecutor {
 			: action.Fail(GameStrings.CantPaintSameColour);
 	}
 
-	/// <summary>Builds the hover tooltip showing target colour swatches and remaining paint quantities.</summary>
 	private static string BuildTooltip(SprayCan primaryCan, int wallSwatch, SprayCan secondaryCan, int doorSwatch) {
 		var sb = new StringBuilder();
 		AppendColourSummary(sb, wallSwatch, secondaryCan != null, doorSwatch);
@@ -160,7 +156,6 @@ internal static class DoorPaintExecutor {
 		return sb.ToString();
 	}
 
-	/// <summary>Appends either a single swatch name or a dual-can Frame/Door swatch pair to <paramref name="sb"/>.</summary>
 	private static void AppendColourSummary(StringBuilder sb, int wallSwatch, bool hasSecondary, int doorSwatch) {
 		ColorSwatch wallColor = GameManager.GetColorSwatch(wallSwatch);
 		if (wallColor == null) {
@@ -177,14 +172,12 @@ internal static class DoorPaintExecutor {
 		}
 	}
 
-	/// <summary>Resolves the effective wall and door-leaf swatch indices for the aimed side of a door.</summary>
 	private static void ResolveSideColors(in DoorPaintState current, int vanillaColor, bool isBack, out int curWall, out int curDoor) {
 		current.Resolve(vanillaColor, out int fw, out int fd, out int bw, out int bd);
 		curWall = isBack ? bw : fw;
 		curDoor = isBack ? bd : fd;
 	}
 
-	/// <summary>Checks power state and empty-can conditions, failing <paramref name="action"/> when unusable.</summary>
 	private static bool TryFailBasicChecks(
 		Thing.DelayedActionInstance action,
 		DynamicThing sourceItem,
@@ -203,10 +196,9 @@ internal static class DoorPaintExecutor {
 		return false;
 	}
 
-	/// <summary>Returns the contextual action label for front/back single-can or dual-can door painting.</summary>
 	private static string ResolveActionLabel(bool isBack, bool hasSecondary) {
 		if (hasSecondary) {
-			return isBack ? "Paint Back (Wall/Door)" : "Paint Front (Wall/Door)";
+			return isBack ? "Paint Back (Frame / Door)" : "Paint Front (Frame / Door)";
 		}
 		return isBack ? "Paint Back" : "Paint Front";
 	}

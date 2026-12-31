@@ -7,7 +7,7 @@ using Assets.Scripts.Objects;
 using Assets.Scripts.Objects.Structures;
 using UnityEngine;
 
-namespace SprayerMkII.Doors;
+namespace SprayerMkII;
 
 /// <summary>
 /// Resolves local-to-door-root transform matrices for door renderers, matching animated leaves against

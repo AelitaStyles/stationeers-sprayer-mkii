@@ -4,7 +4,7 @@
 using System;
 using System.Globalization;
 
-namespace SprayerMkII.Doors;
+namespace SprayerMkII;
 
 /// <summary>
 /// Independent front/back and wall/door-leaf paint swatches for a door structure.

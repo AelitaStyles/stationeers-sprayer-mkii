@@ -79,7 +79,7 @@ internal static class SprayGunPatches {
 			CanPrefabs.Add(can);
 		}
 
-		var multiplier = MultiplayerSync.GetEffectiveCanCapacityMultiplier();
+		var multiplier = SprayerMkIINetwork.GetEffectiveCanCapacityMultiplier();
 		var scaledMax = Mathf.Max(baseMax, baseMax * multiplier);
 
 		can.MaxQuantity = scaledMax;
@@ -97,7 +97,7 @@ internal static class SprayGunPatches {
 			GunPrefabs.Add(gun);
 		}
 
-		gun.Efficiency = MultiplayerSync.GetEffectiveSprayGunEfficiency();
+		gun.Efficiency = SprayerMkIINetwork.GetEffectiveSprayGunEfficiency();
 
 		// Copy spray audio from a standard paint can so network spraying plays sound while active.
 		var templateCan = Prefab.Find<SprayCan>("ItemSprayCanWhite");

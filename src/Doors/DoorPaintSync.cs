@@ -8,7 +8,7 @@ using LaunchPadBooster.Networking;
 using Stationeers.ModKit;
 using Stationeers.ModKit.Networking;
 
-namespace SprayerMkII.Doors;
+namespace SprayerMkII;
 
 /// <summary>
 /// Network message synchronising independent front/back and wall/door-leaf paint state for a <see cref="Door"/>.

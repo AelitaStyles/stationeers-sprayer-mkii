@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Aelita Styles
 // SPDX-License-Identifier: MIT
 
-using SprayerMkII.Doors;
+using SprayerMkII;
 using Xunit;
 
 namespace SprayerMkII.Tests;

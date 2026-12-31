@@ -6,26 +6,31 @@
 	<ModID />
 	<Name>Sprayer MkII</Name>
 	<Author>Snowy</Author>
-	<Version>1.3.1</Version>
+	<Version>1.4.0</Version>
 	<Description>[h1]Sprayer MkII[/h1]
 
-		Whole-network Spray Gun painting for pipes, cables, and chutes, plus a dual-can Spray Gun MkII.
+		Lets you paint entire pipe, cable, and chute networks in one go, adds per-side door painting, and introduces the dual-can Spray Gun MkII. Safe to add or remove mid-save.
 
 		[h2]Features[/h2]
 		[list]
-		[*][b]Whole-Network Painting:[/b] Paints the entire connected pipe (including inline tanks), cable, or chute network in one go. Standalone tanks and attached devices stay untouched. Hold Shift for one segment.
-		[*][b]Door Painting:[/b] Paint the front and back of doors and hatches independently. With two cans in Spray Gun MkII, primary paints the frame and secondary paints the door.
-		[*][b]Spray Gun MkII:[/b] Tier 2 Tool Manufactory. Holds two cans side by side to paint repeating stripes (default: two primary, one secondary). Body is paintable.
-		[*][b]Can Capacity &amp; Efficiency:[/b] Scales paint can capacity (default 5x, 100 hand sprays), fixes the vanilla Spray Gun double-efficiency bug, and makes efficiency configurable (default 6x, 600 sprays per can).
-		[*][b]Mod Support:[/b] Works with LibConstruct networks such as ReVolt cable trays.
-		[*][b]Save Safe:[/b] Safe to add or remove mid-save.
+		[*][b]Whole-Network Painting:[/b] Paints the entire connected pipe (including inline tanks), cable, or chute network in one spray while leaving standalone tanks and attached devices untouched. Hold Shift to paint a single segment.
+		[*][b]Door Painting:[/b] Paint the front and back of doors and hatches independently. With two cans loaded in Spray Gun MkII, the primary can paints the frame and the secondary paints the door panel.
+		[*][b]Spray Gun MkII:[/b] Crafted in the Tier 2 Tool Manufactory. Holds two cans side by side to paint repeating stripes (default: two primary, one secondary), with a paintable body.
+		[*][b]Can Capacity &amp; Efficiency:[/b] Increases paint can capacity (default 5x, 100 hand sprays), fixes the vanilla Spray Gun double-efficiency bug, and makes Spray Gun efficiency configurable (default 6x, 600 sprays per can).
+		[/list]
+
+		[h2]Optional Mod Support[/h2]
+		[list]
+		[*][b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3847450807]Signage[/url]:[/b] Supports phosphor glow-in-the-dark spray cans in both single and dual-can spraying.
+		[*][b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3856485820]Delightful Diegetics[/url] &amp; Cozy Living:[/b] Supports per-side and dual-can painting on modded doors.
+		[*][b]ReVolt &amp; modded cable trays:[/b] Whole-network painting works across connected modded cable tray networks.
 		[/list]
 
 		[h2]Configuration[/h2]
-		Can capacity, Spray Gun efficiency, single-segment key, and stripe pattern are configurable in StationeersLaunchPad's mod config menu.
+		Can capacity, Spray Gun efficiency, single-segment key, and stripe pattern can be adjusted in StationeersLaunchPad's mod config menu.
 
 		[h2]Requirements[/h2]
-		Requires [url=https://github.com/StationeersLaunchPad/StationeersLaunchPad]StationeersLaunchPad[/url] and BepInEx. Subscribing on Steam alone will not load this mod.
+		Requires [url=https://github.com/StationeersLaunchPad/StationeersLaunchPad]StationeersLaunchPad[/url] (and BepInEx). Subscribing on Steam alone will not load this mod.
 
 		[h2]Bug Reports &amp; Contributions[/h2]
 		Source, bug reports, and pull requests live on [url=https://github.com/AelitaStyles/stationeers-sprayer-mkii]GitHub[/url].
@@ -33,6 +38,16 @@
 		[b]AI Disclosure:[/b] Designed and tested by me with human-made assets; AI is only used for C# coding assistance and every line is reviewed. If it breaks, yell at me and I'll fix it.
 	</Description>
 	<ChangeLog>
+		[h3]Version 1.4.0:[/h3]
+		[list]
+		[*]Minor backend and stability updates
+		[/list]
+
+		[h3]Version 1.3.1:[/h3]
+		[list]
+		[*]Minor backend updates
+		[/list]
+
 		[h3]Version 1.3.0:[/h3]
 		[list]
 		[*]Paint the front and back of doors and hatches independently
@@ -53,12 +68,12 @@
 		[h3]Version 1.0.5:[/h3]
 		[list]
 		[*]Fixed spray can capacity refresh after world reloads
-		[*]Fixed GPU texture and material leaks on world/prefab reload
-		[*]Added dedicated server guard for spray audio updates
+		[*]Fixed texture and material leaks on world reload
+		[*]Improved dedicated server reliability
 		[/list]
 		[h3]Version 1.0.4:[/h3]
 		[list]
-		[*]Internal multiplayer networking improvements
+		[*]Multiplayer reliability improvements
 		[/list]
 		[h3]Version 1.0.3:[/h3]
 		[list]
@@ -68,8 +83,8 @@
 		[list]
 		[*]Fixed Shift single-segment painting and per-player stripe patterns in multiplayer
 		[*]Synced server paint can capacity and Spray Gun efficiency to joining clients
-		[*]Added headless/dedicated server guards for MkII thumbnail and paint material generation
-		[*]Fixed remote players' spray completions interrupting a listen-server host's spray audio loop
+		[*]Improved dedicated server compatibility
+		[*]Fixed other players' sprays interrupting the host's spray sound in multiplayer
 		[/list]
 		[h3]Version 1.0.1:[/h3]
 		[list]

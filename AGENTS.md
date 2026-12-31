@@ -12,7 +12,7 @@ Prefab, Model, and Registration (src/Prefabs/)
 - Swap "Standard" shader on imported model materials to vanilla shader (ResolveStationeersShader); bind colours texture if missing. Preserve the vanilla SprayPaintGunLever so the cloned Animator drives it while the custom GLB replaces the body mesh.
 - Secondary Slot2 Interactable: ParentInteractableIndex must be -1 (default 0 parents it under Interactables[0]), and CacheBounds() must be called.
 - Register prefab via Stationeers.PrefabKit (PrefabRegistryHelper.RegisterCraftableDynamicThing) in WorldManager.Instance.SourcePrefabs, Prefab.RegisterExisting, DynamicThing.DynamicThingPrefabs (sorted), and InputPrefabs.PrefabReferences. Recipe uses ToolManufactory.RecipeComparable and must call GenerateRecipieList() (game typo).
-- Prefab.Clear hook (SprayerMkIILifecycle) resets all static caches: PrefabCloneHelper.Reset (which resets PrefabThumbnailRenderer and MeshPlaneSplitter), MkIIPrefabFactory.Reset, MkIIModelBuilder.Reset, SprayGunPatches.Reset, MultiplayerSync.ClearServerOverrides, and DoorMeshAssetLoader.Reset.
+- Prefab.Clear hook (SprayerMkIILifecycle) resets all static caches: PrefabCloneHelper.Reset (which resets PrefabThumbnailRenderer and MeshPlaneSplitter), MkIIPrefabFactory.Reset, MkIIModelBuilder.Reset, SprayGunPatches.Reset, SprayerMkIINetwork.ClearServerOverrides, and DoorMeshAssetLoader.Reset.
 - Guard thumbnail rendering, painted material generation, and local input/audio with GameManager.IsBatchMode (headless servers).
 - Base and painted thumbnails render via Stationeers.PrefabKit.PrefabThumbnailRenderer.RenderSprite (using materialOverride for painted swatches). Painted icons hook both Thing.GetThumbnail() and Thing.GetThumbnail(Thing, int).
 
@@ -24,7 +24,7 @@ Spray and Network Mechanics (src/Patches/, src/Painting/)
 - Pipe networks include only Piping and InLineTank (exclude vents, radiators, standalone tanks which also inherit Pipe). Two-pass BFS per component: pass 1 from clicked segment (outward paint order), pass 2 from deterministic root (lowest-position degree <= 1 endpoint, fallback lowest-pos node; coords rounded *100f, tie-break ReferenceId) for stable stripes across refills.
 - LibConstruct.IPseudoNetworkMember`1 support uses cached reflection to avoid a hard dependency.
 
-Multiplayer Wire Format (src/Networking/MultiplayerSync.cs)
+Multiplayer Wire Format (src/Networking/SprayerMkIINetwork.cs)
 - LaunchPadBooster Mod registered in SprayerMkIIPlugin.Awake with Networking.Required = true, major.minor IVersionValidator, and IJoinPrefixSerializer writing 2 floats: CanCapacityMultiplier (1..100), SprayGunEfficiency (1..32). Server overrides apply only when NetworkManager.IsClient is true and clear on WorldManager.ClearWorld.
 - AttackWithMessage.Serialize / Deserialize append 1 byte flags (FlagHasSprayOptions 1<<0, FlagSingleSegment 1<<1); if FlagHasSprayOptions is set, also 1 byte len (1..16) + 1 ushort bitmask (bit i = secondary), scoped in AttackWithMessage.Process via ConditionalWeakTable, CurrentRemoteSprayOptions, and IsProcessingRemoteAttack.
 - Changing either wire layout breaks client/server version compatibility.

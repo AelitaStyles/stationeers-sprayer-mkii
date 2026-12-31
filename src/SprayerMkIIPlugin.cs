@@ -55,7 +55,7 @@ public sealed class SprayerMkIIPlugin : BaseUnityPlugin {
 			SprayerMkIIConfig.Initialize(Config);
 
 			BoosterMod = new Mod(PluginGuid, PluginVersion);
-			MultiplayerSync.Register(BoosterMod);
+			SprayerMkIINetwork.Register(BoosterMod);
 
 			SprayerMkIILifecycle.Register(Lifecycle);
 
