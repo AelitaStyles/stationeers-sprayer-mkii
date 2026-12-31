@@ -6,15 +6,16 @@
 	<ModID />
 	<Name>Sprayer MkII</Name>
 	<Author>Snowy</Author>
-	<Version>1.4.0</Version>
+	<Version>1.5.0</Version>
 	<Description>[h1]Sprayer MkII[/h1]
 
-		Lets you paint entire pipe, cable, and chute networks in one go, adds per-side door painting, and introduces the dual-can Spray Gun MkII. Safe to add or remove mid-save.
+		Lets you paint entire pipe, cable, and chute networks in one go, adds per-side door and two-tone furniture painting, and introduces the dual-can Spray Gun MkII. Safe to add or remove mid-save.
 
 		[h2]Features[/h2]
 		[list]
 		[*][b]Whole-Network Painting:[/b] Paints the entire connected pipe (including inline tanks), cable, or chute network in one spray while leaving standalone tanks and attached devices untouched. Hold Shift to paint a single segment.
 		[*][b]Door Painting:[/b] Paint the front and back of doors and hatches independently. With two cans loaded in Spray Gun MkII, the primary can paints the frame and the secondary paints the door panel.
+		[*][b]Two-Tone Furniture Painting:[/b] With two cans loaded in Spray Gun MkII, the primary can paints cushions, tabletops, or bedding and the secondary paints the outer frame, shell, or base on vanilla chairs, sofas, booths, benches, tables, and beds. Single-can spraying works just like vanilla.
 		[*][b]Spray Gun MkII:[/b] Crafted in the Tier 2 Tool Manufactory. Holds two cans side by side to paint repeating stripes (default: two primary, one secondary), with a paintable body.
 		[*][b]Can Capacity &amp; Efficiency:[/b] Increases paint can capacity (default 5x, 100 hand sprays), fixes the vanilla Spray Gun double-efficiency bug, and makes Spray Gun efficiency configurable (default 6x, 600 sprays per can).
 		[/list]
@@ -22,7 +23,7 @@
 		[h2]Optional Mod Support[/h2]
 		[list]
 		[*][b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3847450807]Signage[/url]:[/b] Supports phosphor glow-in-the-dark spray cans in both single and dual-can spraying.
-		[*][b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3856485820]Delightful Diegetics[/url] &amp; Cozy Living:[/b] Supports per-side and dual-can painting on modded doors.
+		[*][b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3856485820]Delightful Diegetics[/url] &amp; Cozy Living:[/b] Supports per-side and dual-can painting on modded doors, plus Cozy Living wood tabletops and seat/bed frames alongside painted cushions, bedding, and frames.
 		[*][b]ReVolt &amp; modded cable trays:[/b] Whole-network painting works across connected modded cable tray networks.
 		[/list]
 
@@ -38,6 +39,12 @@
 		[b]AI Disclosure:[/b] Designed and tested by me with human-made assets; AI is only used for C# coding assistance and every line is reviewed. If it breaks, yell at me and I'll fix it.
 	</Description>
 	<ChangeLog>
+		[h3]Version 1.5.0:[/h3]
+		[list]
+		[*]Added two-tone furniture painting with Spray Gun MkII across vanilla chairs, sofas, booths, benches, tables, and beds (primary can paints cushions, tabletops, or bedding; secondary paints frames, shells, or bases)
+		[*]Added support for Cozy Living wood tabletops and seat/bed frames alongside painted cushions, bedding, and frames
+		[/list]
+
 		[h3]Version 1.4.0:[/h3]
 		[list]
 		[*]Minor backend and stability updates

@@ -71,13 +71,8 @@ public sealed class DoorPaintSyncMessage : INetworkMessage {
 /// Registers door paint network messages and late-join state syncing on <see cref="Mod"/>.
 /// </summary>
 internal static class DoorPaintSync {
-	private const byte JoinWireVersion = 1;
-
-	/// <summary>Registers <see cref="DoorPaintSyncMessage"/> and the join-suffix serialiser.</summary>
-	internal static void Register(Mod mod) {
-		mod.Networking.RegisterMessage<DoorPaintSyncMessage>();
-		mod.Networking.JoinSuffixSerializer = new DoorPaintJoinSuffixSerializer();
-	}
+	/// <summary>Registers <see cref="DoorPaintSyncMessage"/> on <paramref name="mod"/>.</summary>
+	internal static void Register(Mod mod) => mod.Networking.RegisterMessage<DoorPaintSyncMessage>();
 
 	/// <summary>Broadcasts a door's updated paint state from server to all clients.</summary>
 	internal static void BroadcastDoorPaint(long doorId, DoorPaintState state) {
@@ -92,25 +87,5 @@ internal static class DoorPaintSync {
 			BackWallColor = state.BackWallColor,
 			BackDoorColor = state.BackDoorColor
 		}.SendToPeers();
-	}
-
-	/// <summary>Serialises and restores all custom door paint states in the LaunchPadBooster join suffix.</summary>
-	private sealed class DoorPaintJoinSuffixSerializer : IJoinSuffixSerializer {
-		/// <inheritdoc />
-		public void SerializeJoinSuffix(RocketBinaryWriter writer) {
-			writer.WriteByte(JoinWireVersion);
-			DoorPaintStore.SerializeJoinSnapshot(writer);
-		}
-
-		/// <inheritdoc />
-		public void DeserializeJoinSuffix(RocketBinaryReader reader) {
-			byte version = reader.ReadByte();
-			if (version != JoinWireVersion) {
-				SprayerMkIIPlugin.Log?.LogWarning($"Unsupported door paint join wire version {version}.");
-				return;
-			}
-
-			DoorPaintStore.DeserializeJoinSnapshot(reader);
-		}
 	}
 }

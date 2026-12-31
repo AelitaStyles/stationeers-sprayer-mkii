@@ -16,7 +16,7 @@ namespace SprayerMkII;
 /// </summary>
 public static class SprayerMkIIApi {
 	/// <summary>Monotonically increasing API version for reflection callers checking capability level.</summary>
-	public const int ApiVersion = 2;
+	public const int ApiVersion = 4;
 
 	/// <summary>Prefab name of the custom dual-can Spray Gun MkII.</summary>
 	public const string MkIIPrefabName = MkIIPrefabFactory.PrefabName;
@@ -26,6 +26,10 @@ public static class SprayerMkIIApi {
 
 	private static readonly object ValidatorLock = new();
 	private static readonly Dictionary<string, Func<SprayCan, Thing, string>> CanValidators = new(StringComparer.Ordinal);
+	private static readonly Dictionary<string, Func<Thing, Material>> FurniturePrimaryOverrides = new(StringComparer.Ordinal);
+	private static readonly Dictionary<string, Func<Thing, Material>> FurnitureSecondaryOverrides = new(StringComparer.Ordinal);
+	private static readonly Dictionary<string, Action<Thing>> FurniturePaintListeners = new(StringComparer.Ordinal);
+	private static readonly Dictionary<string, Action<Thing>> FurnitureSecondaryPaintListeners = new(StringComparer.Ordinal);
 
 	/// <summary>Returns <c>true</c> if <paramref name="thing"/> is a Spray Gun MkII instance or prefab.</summary>
 	public static bool IsMkII(Thing thing) =>
@@ -168,10 +172,211 @@ public static class SprayerMkIIApi {
 		return null;
 	}
 
-	/// <summary>Clears all registered external paint-can validators on plugin shutdown.</summary>
+	/// <summary>
+	/// Registers a callback under <paramref name="id"/> (e.g. <c>"cozy-living:table-wood"</c>) that can
+	/// supply an override <see cref="Material"/> for a supported furniture structure's primary surface
+	/// (such as a wood tabletop) while preserving Sprayer MkII's secondary frame paint.
+	/// </summary>
+	public static bool RegisterFurniturePrimaryOverride(string id, Func<Thing, Material> resolver) {
+		if (string.IsNullOrWhiteSpace(id) || resolver == null) {
+			return false;
+		}
+
+		lock (ValidatorLock) {
+			FurniturePrimaryOverrides[id] = resolver;
+		}
+		return true;
+	}
+
+	/// <summary>Unregisters a previously registered furniture primary surface override.</summary>
+	public static bool UnregisterFurniturePrimaryOverride(string id) {
+		if (string.IsNullOrWhiteSpace(id)) {
+			return false;
+		}
+
+		lock (ValidatorLock) {
+			return FurniturePrimaryOverrides.Remove(id);
+		}
+	}
+
+	/// <summary>
+	/// Registers a callback under <paramref name="id"/> (e.g. <c>"cozy-living:furniture-frame-wood"</c>)
+	/// that can supply an override <see cref="Material"/> for a supported furniture structure's secondary
+	/// frame or base surface (such as a wooden sofa or bed frame) while preserving primary paint.
+	/// </summary>
+	public static bool RegisterFurnitureSecondaryOverride(string id, Func<Thing, Material> resolver) {
+		if (string.IsNullOrWhiteSpace(id) || resolver == null) {
+			return false;
+		}
+
+		lock (ValidatorLock) {
+			FurnitureSecondaryOverrides[id] = resolver;
+		}
+		return true;
+	}
+
+	/// <summary>Unregisters a previously registered furniture secondary frame override.</summary>
+	public static bool UnregisterFurnitureSecondaryOverride(string id) {
+		if (string.IsNullOrWhiteSpace(id)) {
+			return false;
+		}
+
+		lock (ValidatorLock) {
+			return FurnitureSecondaryOverrides.Remove(id);
+		}
+	}
+
+	/// <summary>
+	/// Registers a listener under <paramref name="id"/> invoked on the simulation authority whenever
+	/// a supported furniture piece's primary surface is painted over, allowing external surface mods
+	/// (e.g. Cozy Living wood tabletops) to clear their override.
+	/// </summary>
+	public static bool RegisterFurniturePaintListener(string id, Action<Thing> listener) {
+		if (string.IsNullOrWhiteSpace(id) || listener == null) {
+			return false;
+		}
+
+		lock (ValidatorLock) {
+			FurniturePaintListeners[id] = listener;
+		}
+		return true;
+	}
+
+	/// <summary>Unregisters a previously registered furniture paint listener.</summary>
+	public static bool UnregisterFurniturePaintListener(string id) {
+		if (string.IsNullOrWhiteSpace(id)) {
+			return false;
+		}
+
+		lock (ValidatorLock) {
+			return FurniturePaintListeners.Remove(id);
+		}
+	}
+
+	/// <summary>
+	/// Registers a listener under <paramref name="id"/> invoked on the simulation authority whenever
+	/// a supported furniture piece's secondary frame/base is painted over via dual-can spraying.
+	/// </summary>
+	public static bool RegisterFurnitureSecondaryPaintListener(string id, Action<Thing> listener) {
+		if (string.IsNullOrWhiteSpace(id) || listener == null) {
+			return false;
+		}
+
+		lock (ValidatorLock) {
+			FurnitureSecondaryPaintListeners[id] = listener;
+		}
+		return true;
+	}
+
+	/// <summary>Unregisters a previously registered furniture secondary paint listener.</summary>
+	public static bool UnregisterFurnitureSecondaryPaintListener(string id) {
+		if (string.IsNullOrWhiteSpace(id)) {
+			return false;
+		}
+
+		lock (ValidatorLock) {
+			return FurnitureSecondaryPaintListeners.Remove(id);
+		}
+	}
+
+	/// <summary>
+	/// Refreshes Sprayer MkII's live furniture visuals for <paramref name="thing"/> after an external
+	/// surface override (such as a tabletop wood finish) is applied, changed, or removed.
+	/// </summary>
+	public static void NotifyFurnitureVisualsChanged(Thing thing) {
+		if (thing is Structure furniture && FurniturePaintCatalog.IsSupportedFurniture(furniture)) {
+			FurniturePaintVisuals.Refresh(furniture);
+		}
+	}
+
+	/// <summary>Resolves the first non-null external primary surface material override for <paramref name="target"/>.</summary>
+	internal static Material ResolveFurniturePrimaryOverride(Thing target) =>
+		ResolveMaterialOverride(FurniturePrimaryOverrides, target, "primary");
+
+	/// <summary>Resolves the first non-null external secondary frame material override for <paramref name="target"/>.</summary>
+	internal static Material ResolveFurnitureSecondaryOverride(Thing target) =>
+		ResolveMaterialOverride(FurnitureSecondaryOverrides, target, "secondary");
+
+	/// <summary>Notifies registered external surface listeners that <paramref name="target"/>'s primary surface was painted.</summary>
+	internal static void NotifyFurniturePainted(Thing target) =>
+		NotifyListeners(FurniturePaintListeners, target, "primary");
+
+	/// <summary>Notifies registered external surface listeners that <paramref name="target"/>'s secondary frame was painted.</summary>
+	internal static void NotifyFurnitureSecondaryPainted(Thing target) =>
+		NotifyListeners(FurnitureSecondaryPaintListeners, target, "secondary");
+
+	private static Material ResolveMaterialOverride(
+		Dictionary<string, Func<Thing, Material>> registry,
+		Thing target,
+		string channel
+	) {
+		if (target == null) {
+			return null;
+		}
+
+		KeyValuePair<string, Func<Thing, Material>>[] snapshot;
+		lock (ValidatorLock) {
+			if (registry.Count == 0) {
+				return null;
+			}
+			snapshot = new KeyValuePair<string, Func<Thing, Material>>[registry.Count];
+			int i = 0;
+			foreach (KeyValuePair<string, Func<Thing, Material>> pair in registry) {
+				snapshot[i++] = pair;
+			}
+		}
+
+		for (int i = 0; i < snapshot.Length; i++) {
+			try {
+				Material mat = snapshot[i].Value(target);
+				if (mat != null) {
+					return mat;
+				}
+			} catch (Exception ex) {
+				SprayerMkIIPlugin.Log?.LogError($"Furniture {channel} override '{snapshot[i].Key}' threw an exception: {ex}");
+			}
+		}
+		return null;
+	}
+
+	private static void NotifyListeners(
+		Dictionary<string, Action<Thing>> registry,
+		Thing target,
+		string channel
+	) {
+		if (target == null) {
+			return;
+		}
+
+		KeyValuePair<string, Action<Thing>>[] snapshot;
+		lock (ValidatorLock) {
+			if (registry.Count == 0) {
+				return;
+			}
+			snapshot = new KeyValuePair<string, Action<Thing>>[registry.Count];
+			int i = 0;
+			foreach (KeyValuePair<string, Action<Thing>> pair in registry) {
+				snapshot[i++] = pair;
+			}
+		}
+
+		for (int i = 0; i < snapshot.Length; i++) {
+			try {
+				snapshot[i].Value(target);
+			} catch (Exception ex) {
+				SprayerMkIIPlugin.Log?.LogError($"Furniture {channel} paint listener '{snapshot[i].Key}' threw an exception: {ex}");
+			}
+		}
+	}
+
+	/// <summary>Clears all registered external paint-can validators and furniture hooks on plugin shutdown.</summary>
 	internal static void Shutdown() {
 		lock (ValidatorLock) {
 			CanValidators.Clear();
+			FurniturePrimaryOverrides.Clear();
+			FurnitureSecondaryOverrides.Clear();
+			FurniturePaintListeners.Clear();
+			FurnitureSecondaryPaintListeners.Clear();
 		}
 	}
 }

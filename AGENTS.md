@@ -35,9 +35,14 @@ Door Painting (src/Doors/)
 - `DoorPaintVisuals` preserves `OriginalMaterials` across frame-mesh swaps, restores originals via `RestoreIfSplit` on reset to default, delegates animated leaf rest-pose matrix resolution to `DoorRestPoseResolver`, and skips ancestor hierarchies under `DiegeticDisplays`, `DoorLabel*`, and `DoorHazard*`.
 - `DoorPaintExecutor` validates cans via `SprayerMkIIApi`, builds hover tooltips, consumes changed primary/secondary channels, and plays instant spray audio when `TimeToUse()` is zero.
 
+Furniture Painting (src/Furniture/)
+- `FurniturePaintState` (pure C#, unit-tested) stores 2 channels (`PrimaryColor` for cushions/tabletops/bedding, `SecondaryColor` for outer frames/shells/bases; `-2` = follow vanilla, `-1` = unpainted), backed by `ThingStateStore<FurniturePaintState>` (`SprayerMkII.FurniturePaint:`) and synced via `FurniturePaintSyncMessage` + unified v2 join suffix (`SprayerMkIINetwork.JoinPaintStateSerializer`).
+- `FurnitureZoneMeshSplitter` (`Stationeers.PrefabKit`) partitions readable furniture meshes (`Assets/Build/Furniture/*.glb.gz` via `FurnitureMeshAssetLoader`, plus native readable `StructureChair`) by swatch UV (`v >= 0.5` Primary vs `v < 0.5` Secondary), remapping neutral-palette vertices into luminance-matched paintable swatch cells when secondary paint is active, preserving white bed mattresses and `StructureBlockBed` lights, and tinting `Bedding` via `MaterialVariantCache<int>`.
+- Single-can spraying acts as vanilla (falls through when unmodified, or resets custom two-tone / tabletop overrides back to vanilla single-tone). Dual-can Spray Gun MkII paints Primary (cushions/top/bedding) and Secondary (frame/base).
+
 Cross-Mod API (src/Api/SprayerMkIIApi.cs)
-- Public static facade `SprayerMkII.SprayerMkIIApi` (ApiVersion = 2) using only BCL/Unity/game types for reflection or direct calls with zero hard dependency.
-- Exposes IsMkII, GetSecondarySprayCan, TryGetSprayCans, GetEffectiveEfficiency, IsSinglePaintModifierHeld, GetSinglePaintModifierKey, TryConsumeSprayCan, and RegisterCanValidator/UnregisterCanValidator (checked by NetworkSprayExecutor and DoorPaintExecutor; cleared on plugin shutdown).
+- Public static facade `SprayerMkII.SprayerMkIIApi` (ApiVersion = 4) using only BCL/Unity/game types for reflection or direct calls with zero hard dependency.
+- Exposes IsMkII, GetSecondarySprayCan, TryGetSprayCans, GetEffectiveEfficiency, IsSinglePaintModifierHeld, GetSinglePaintModifierKey, TryConsumeSprayCan, RegisterCanValidator/UnregisterCanValidator, RegisterFurniturePrimaryOverride/UnregisterFurniturePrimaryOverride, RegisterFurnitureSecondaryOverride/UnregisterFurnitureSecondaryOverride, RegisterFurniturePaintListener/UnregisterFurniturePaintListener, RegisterFurnitureSecondaryPaintListener/UnregisterFurnitureSecondaryPaintListener, and NotifyFurnitureVisualsChanged (used by Cozy Living for wooden tabletops and sofa/chair/bed frames).
 
 Conventions
 - Tabs, file-scoped namespace SprayerMkII, MIT header on .cs files, British English in comments/UI, dotnet build -c Release (0 warnings, 0 errors).

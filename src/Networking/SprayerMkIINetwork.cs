@@ -26,7 +26,34 @@ internal static class SprayerMkIINetwork {
 		mod.Networking.Required = true;
 		mod.Networking.VersionValidator = VersionValidators.SameMinor(mod);
 		mod.Networking.JoinPrefixSerializer = new JoinConfigSerializer();
+		mod.Networking.JoinSuffixSerializer = new JoinPaintStateSerializer();
 		DoorPaintSync.Register(mod);
+		FurniturePaintSync.Register(mod);
+	}
+
+	/// <summary>Serialises and restores custom door and furniture paint states in the LaunchPadBooster join suffix.</summary>
+	private sealed class JoinPaintStateSerializer : IJoinSuffixSerializer {
+		private const byte DoorOnlyWireVersion = 1;
+		private const byte CurrentWireVersion = 2;
+
+		public void SerializeJoinSuffix(RocketBinaryWriter writer) {
+			writer.WriteByte(CurrentWireVersion);
+			DoorPaintStore.SerializeJoinSnapshot(writer);
+			FurniturePaintStore.SerializeJoinSnapshot(writer);
+		}
+
+		public void DeserializeJoinSuffix(RocketBinaryReader reader) {
+			byte version = reader.ReadByte();
+			if (version != DoorOnlyWireVersion && version != CurrentWireVersion) {
+				SprayerMkIIPlugin.Log?.LogWarning($"Unsupported paint state join wire version {version}.");
+				return;
+			}
+
+			DoorPaintStore.DeserializeJoinSnapshot(reader);
+			if (version >= CurrentWireVersion) {
+				FurniturePaintStore.DeserializeJoinSnapshot(reader);
+			}
+		}
 	}
 
 	/// <summary>Serialises server-authoritative capacity and efficiency multipliers in the LaunchPadBooster join prefix.</summary>

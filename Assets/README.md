@@ -21,3 +21,7 @@
   - `StructureManualHatch.glb.gz`
   - `StructureMediumHangerDoor.glb.gz`
   - `StructureRobotArmDoor.glb.gz`
+- `Furniture/*.glb.gz` (24 readable seat, bed, and table meshes loaded by `FurnitureMeshAssetLoader` when a vanilla furniture mesh has `isReadable == false`):
+  - Seats: `StructureChairRectangleDouble`, `StructureChairRectangleSingle`, `StructureChairBoothMiddle`, `StructureChairBoothCornerLeft`, `StructureChairThickDouble`, `StructureChairThickSingle`, `StructureChairBacklessDouble`, `StructureChairBacklessSingle`, `StructureFlatBench`, `StructureAngledBench`, `StructureCrewModuleChair`
+  - Beds: `StructureSingleBed`, `StructureBlockBed`
+  - Tables: `KitchenTableShort`, `KitchenTableTall`, `KitchenTableSimpleShort`, `KitchenTableSimpleTall`, `StructureSmallTableBacklessDouble`, `StructureSmallTableBacklessSingle`, `StructureSmallTableDinnerSingle`, `StructureSmallTableRectangleDouble`, `StructureSmallTableRectangleSingle`, `StructureSmallTableThickDouble`, `StructureSmallTableThickSingle`
